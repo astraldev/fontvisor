@@ -17,7 +17,7 @@ async function store(db: FontDatabase, provider: FontProvider, family: ProviderF
       name: family.name,
       category: family.category,
       source: provider.id,
-      license: licenseOf(font),
+      license: family.license ?? licenseOf(font),
       measurement: measure(font),
     })
   }

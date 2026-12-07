@@ -1,9 +1,11 @@
 import * as v from 'valibot'
 import type { FontProvider, ProviderFamily } from '~/types'
+import { LICENSE } from '#fonts/license'
 
 const FONTS_URL = 'https://api.fontshare.com/v2/fonts'
 const CSS_URL = 'https://api.fontshare.com/v2/css'
 const TEXT_CATEGORY = /\b(?:Sans|Serif|Slab)\b/
+const LICENSE_TYPES: Record<string, string> = { sil_ofl: LICENSE.ofl, itf_ffl: LICENSE.itf }
 
 /** The fields this reads from Fontshare's font list. */
 const FontList = v.object({
@@ -12,6 +14,7 @@ const FontList = v.object({
     /** One or more categories, such as `Sans, Display`. */
     category: v.string(),
     script: v.string(),
+    license_type: v.string(),
     designers: v.array(v.object({ name: v.string() })),
   })),
 })
@@ -32,6 +35,7 @@ export class Fontshare implements FontProvider {
         category: font.category,
         designers: font.designers.map(designer => designer.name),
         latin: font.script === 'latin',
+        license: LICENSE_TYPES[font.license_type] ?? null,
       }))
   }
 
@@ -42,6 +46,10 @@ export class Fontshare implements FontProvider {
 
     const file = await fetch(`https:${url}`)
     return new Uint8Array(await file.arrayBuffer())
+  }
+
+  stylesheet(name: string): string {
+    return `${CSS_URL}?f[]=${this.slug(name)}@400&display=swap`
   }
 
   specimen(name: string): string {

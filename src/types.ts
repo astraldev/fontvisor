@@ -122,6 +122,7 @@ export type ProviderFamily = {
   category: string
   designers: string[]
   latin: boolean
+  license: string | null
 }
 
 export interface FontProvider {
@@ -131,4 +132,6 @@ export interface FontProvider {
   /** The regular weight of a family, as font file bytes. */
   download(name: string): Promise<Uint8Array>
   specimen(name: string): string
+  /** CSS that loads the family's regular weight, for showing it on a web page. */
+  stylesheet(name: string): string
 }
