@@ -90,6 +90,11 @@ export default defineCommand({
     }
     output.log('')
 
+    // --alternatives 0 asks for no list, which says nothing about whether better fonts exist
+    if (alternatives === 0) {
+      return
+    }
+
     if (!report.alternatives.length) {
       output.log(view.row(styleText('dim', `No ${b.kind} font pairs better with ${a.name}.`)))
       output.log('')
