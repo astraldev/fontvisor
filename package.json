@@ -1,19 +1,39 @@
 {
   "name": "font-match",
   "type": "module",
+  "imports": {
+    "#commands/*": "./src/commands/*.ts",
+    "#fonts/*": "./src/fonts/*.ts",
+    "#providers/*": "./src/providers/*.ts",
+    "#store/*": "./src/store/*.ts",
+    "#utils/*": "./src/utils/*.ts",
+    "#support/*": "./test/support/*.ts"
+  },
   "private": true,
   "engines": {
     "bun": ">=1.4"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "bun --bun vitest run"
   },
   "bin": {
     "font-match": "src/cli.ts"
   },
   "dependencies": {
+    "@leeoniya/ufuzzy": "^1.0.19",
     "citty": "^0.2.2",
-    "fontkit": "^3.0.0"
+    "fontkit": "^3.0.0",
+    "string-width": "^9.0.0",
+    "terminal-link": "^5.0.0"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.0",
     "@types/bun": "^1.4.4",
-    "@types/fontkit": "^2.0.9"
+    "@types/fontkit": "^2.0.9",
+    "eslint": "^10.16.0",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
   }
 }

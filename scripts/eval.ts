@@ -1,31 +1,41 @@
-import { FontDatabase } from "../src/font-database.ts";
-import { rank } from "../src/match.ts";
+import type { ProviderFamily } from '~/types'
+import { Comparison } from '#fonts/comparison'
+import { PROVIDERS } from '#providers/registry'
+import { FontDatabase } from '#store/font-database'
 
-/*
- * Scores the engine against families that ship their own mono. A mono named "<base> Mono", "<base> Code" or
- * "<base> Coding" belongs to the faces named "<base>" or "<base> Sans", "<base> Serif 4" and so on; each face is
- * matched to the monos of its longest base. Condensed cuts and other-script versions are left out.
- */
-const FACE = /^(Sans|Serif|Text|Display|Grotesk|Next|Flex)( \d+)?$/;
-
-const rows = new FontDatabase().all();
-const monos = rows.filter((row) => row.kind === "mono");
-const bases = Map.groupBy(monos, (mono) => mono.name.replace(/\s*\b(Mono|Code|Coding)\b.*$/, ""));
-
-const places: number[] = [];
-for (const face of rows.filter((row) => row.kind !== "mono")) {
-  const owners = [...bases.keys()].filter((base) => face.name === base || (face.name.startsWith(`${base} `) && FACE.test(face.name.slice(base.length + 1))));
-  const base = owners.toSorted((a, b) => b.length - a.length)[0];
-  if (base === undefined) {
-    continue;
-  }
-  const own = (bases.get(base) ?? []).map((mono) => mono.name);
-  const order = rank(face, monos).map((match) => match.name);
-  const place = Math.min(...own.map((name) => order.indexOf(name) + 1));
-  places.push(place);
-  console.log(`${String(place).padStart(3)}  ${face.name.padEnd(28)} ${face.category.padEnd(11)} → ${own.join(" / ").padEnd(28)} top: ${order[0]}`);
+// Ranks each face's own-family mono among all monos.
+const families = new Map<string, ProviderFamily>()
+for (const provider of PROVIDERS) {
+  for (const family of await provider.families()) families.set(family.name, family)
 }
 
-const within = (n: number) => `${places.filter((place) => place <= n).length}/${places.length}`;
-const reciprocal = places.reduce((sum, place) => sum + 1 / place, 0) / places.length;
-console.log(`\nown mono first: ${within(1)}, top 3: ${within(3)}, top 5: ${within(5)}, MRR ${reciprocal.toFixed(2)}, of ${monos.length} monos`);
+const rows = new FontDatabase().all()
+const monos = rows.filter(row => row.kind === 'mono')
+// One family: the same first word, a designer in common, and both Latin.
+const sameFamily = (a: ProviderFamily, b: ProviderFamily) =>
+  a.latin && b.latin
+  && a.name.split(' ')[0] === b.name.split(' ')[0]
+  && a.designers.some(designer => b.designers.includes(designer))
+
+const places: number[] = []
+for (const face of rows.filter(row => row.kind !== 'mono')) {
+  const faceFamily = families.get(face.name)
+  if (!faceFamily) continue
+
+  const own = monos.filter((mono) => {
+    const monoFamily = families.get(mono.name)
+    return monoFamily && sameFamily(faceFamily, monoFamily)
+  }).map(mono => mono.name)
+  if (!own.length) continue
+
+  const order = Comparison.rank(face, monos).map(({ candidate }) => candidate.name)
+  const place = Math.min(...own.map(name => order.indexOf(name) + 1))
+  places.push(place)
+  const columns = [String(place).padStart(3), face.name.padEnd(28), face.kind.padEnd(5)]
+  console.log(`${columns.join('  ')} → ${own.join(' / ')}`)
+}
+
+const within = (n: number) => `${places.filter(place => place <= n).length}/${places.length}`
+const reciprocal = places.reduce((sum, place) => sum + 1 / place, 0) / places.length
+const ranks = `own mono first: ${within(1)}, top 3: ${within(3)}, top 5: ${within(5)}`
+console.log(`\n${ranks}, MRR ${reciprocal.toFixed(2)}, of ${monos.length} monos`)
