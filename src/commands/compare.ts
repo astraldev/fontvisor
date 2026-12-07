@@ -14,23 +14,23 @@ const MAX_ALTERNATIVES = 50
 export default defineCommand({
   meta: {
     name: 'compare',
-    description: 'How well two fonts pair, what they share and what sets them apart',
+    description: 'Score two fonts as a pair, 0 to 100%, and name where they match and differ',
   },
   args: {
     first: {
       type: 'positional',
       required: true,
-      description: 'A font name, a font file or a folder of them',
+      description: 'The first font: a name (typos find the closest), a font file or a folder',
     },
     second: {
       type: 'positional',
       required: true,
-      description: 'A font name, a font file or a folder of them',
+      description: 'The second font, given the same way as the first',
     },
     alternatives: {
       type: 'string',
       default: String(REPORT_DEFAULTS.alternatives),
-      description: `How many fonts that pair better to offer, from 0 to ${MAX_ALTERNATIVES}`,
+      description: `How many fonts that pair better than the second, 0 to ${MAX_ALTERNATIVES}`,
     },
     json,
   },

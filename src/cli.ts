@@ -8,7 +8,10 @@ process.stdout.on('error', (error: NodeJS.ErrnoException) => {
 })
 
 await runMain(defineCommand({
-  meta: { name: 'fontvisor', description: 'Pair fonts by measuring their letterforms' },
+  meta: {
+    name: 'fontvisor',
+    description: 'Find fonts that pair with yours by measuring the shapes of their letters',
+  },
   subCommands: {
     suggest: () => import('#commands/suggest').then(module => module.default),
     compare: () => import('#commands/compare').then(module => module.default),

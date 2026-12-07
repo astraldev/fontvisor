@@ -14,18 +14,18 @@ const MAX_TOP = 50
 export default defineCommand({
   meta: {
     name: 'suggest',
-    description: 'Fonts of every other kind (sans, serif, mono) that pair with a font',
+    description: 'List the fonts of each other kind (mono, sans, serif) that pair with a font',
   },
   args: {
     font: {
       type: 'positional',
       required: true,
-      description: 'A font name (typos allowed), a font file or a folder of them',
+      description: 'A font name (typos find the closest stored font), a font file or folder',
     },
     top: {
       type: 'string',
       default: String(PAIR_DEFAULTS.top),
-      description: `How many fonts of each kind, at most ${MAX_TOP}`,
+      description: `How many fonts to list of each kind, from 1 to ${MAX_TOP}`,
     },
     json,
   },

@@ -30,7 +30,7 @@ async function store(db: FontDatabase, provider: FontProvider, family: ProviderF
 export default defineCommand({
   meta: {
     name: 'sync',
-    description: 'Measure every text family the font providers offer into the database',
+    description: 'Download, measure and store every text family on Google Fonts and Fontshare',
   },
   async run() {
     const db = new FontDatabase()

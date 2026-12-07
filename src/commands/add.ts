@@ -10,7 +10,7 @@ import { output } from '#utils/logger'
 export default defineCommand({
   meta: {
     name: 'add',
-    description: 'Measure local fonts and store them for suggest and compare',
+    description: 'Measure font files on this computer and store them for the other commands',
   },
   args: {
     path: {
