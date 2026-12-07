@@ -1,18 +1,18 @@
-import { mkdtempSync, rmSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FontDatabase } from '#store/font-database'
 import type { Measurement } from '~/types'
 import { measure } from '#fonts/measure'
 import { fixtureFont } from '#support/fonts'
+import { temporaryFolder } from '#support/temp'
 
 let dir: string
 let path: string
 let db: FontDatabase
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'font-match-db-'))
+  dir = temporaryFolder()
   path = join(dir, 'fonts.db')
   db = new FontDatabase(path)
 })

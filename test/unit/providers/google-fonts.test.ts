@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GoogleFonts } from '#providers/google-fonts'
-
-const serve = (body: unknown) => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))))
-}
+import { serveJson } from '#support/fetch'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -11,7 +8,7 @@ afterEach(() => {
 
 describe('the Google Fonts catalogue', () => {
   it('yields its text faces with their designers and whether they are Latin', async () => {
-    serve({
+    serveJson({
       familyMetadataList: [
         {
           family: 'Lato',
@@ -35,7 +32,7 @@ describe('the Google Fonts catalogue', () => {
   })
 
   it('fails loudly when its shape changed, rather than syncing nothing', async () => {
-    serve({ familyMetadataList: [{ name: 'Lato' }] })
+    serveJson({ familyMetadataList: [{ name: 'Lato' }] })
     await expect(new GoogleFonts().families()).rejects.toThrow(/changed shape/)
   })
 })

@@ -10,7 +10,9 @@ const lato = measure(fixtureFont('lato/Lato-Regular.ttf')).features
 /** Lato with each listed feature moved by that many of its tolerances. */
 const latoMoved = (moves: Partial<Record<Feature, number>>): Features => {
   const moved = { ...lato }
-  for (const { key, tolerance } of FEATURES) moved[key] += (moves[key] ?? 0) * tolerance
+  for (const feature of FEATURES) {
+    moved[feature.key] += (moves[feature.key] ?? 0) * feature.tolerance
+  }
   return moved
 }
 
@@ -32,7 +34,7 @@ describe('how a second font differs from Lato', () => {
 
   it('counts a gap exactly at the threshold as a difference, not as shared', () => {
     const comparison = new Comparison(lato, latoMoved({ stem: 1 }))
-    const threshold = Math.max(...comparison.gaps.map(({ gap }) => Math.abs(gap)))
+    const threshold = Math.max(...comparison.gaps.map(gap => Math.abs(gap.gap)))
     expect(comparison.differences(threshold)).toEqual([wording('stem').more])
     expect(comparison.shared(threshold)).not.toContain(wording('stem').name)
   })

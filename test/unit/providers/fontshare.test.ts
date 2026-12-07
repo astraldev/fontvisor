@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Fontshare } from '#providers/fontshare'
-
-const serve = (body: unknown) => {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))))
-}
+import { serveJson } from '#support/fetch'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -11,7 +8,7 @@ afterEach(() => {
 
 describe('the Fontshare catalogue', () => {
   it('yields its text faces with their designers and whether they are Latin', async () => {
-    serve({
+    serveJson({
       fonts: [
         {
           name: 'Satoshi',
@@ -34,7 +31,7 @@ describe('the Fontshare catalogue', () => {
       script: 'latin',
       designers: 'Deni',
     }
-    serve({ fonts: [designersAsText] })
+    serveJson({ fonts: [designersAsText] })
     await expect(new Fontshare().families()).rejects.toThrow(/changed shape/)
   })
 })

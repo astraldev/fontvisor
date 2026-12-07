@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { json, run, type Comparison, type Suggestions } from '#support/cli'
+import type { ComparisonReport, Pairs } from '~/types'
+import { json, run } from '#support/cli'
 import { copyDatabase } from '#support/database'
 import { fixturePath } from '#support/paths'
 
@@ -10,9 +11,9 @@ beforeAll(() => {
   db = copyDatabase()
 })
 
-const compare = (a: string, b: string) => json<Comparison>(['compare', a, b], db)
+const compare = (a: string, b: string) => json<ComparisonReport>(['compare', a, b], { db })
 const suggest = (font: string, ...more: string[]) =>
-  json<Suggestions>(['suggest', font, ...more], db)
+  json<Pairs>(['suggest', font, ...more], { db })
 
 describe('comparing two fonts', () => {
   it('scores a sans higher with its family\'s mono than with an unrelated one', async () => {
@@ -26,7 +27,9 @@ describe('comparing two fonts', () => {
     const loose = await compare('Montserrat', 'JetBrains Mono')
     expect(loose.better.length).toBeGreaterThan(0)
     expect(loose.better.length).toBeLessThanOrEqual(3)
-    for (const font of loose.better) expect(font.match).toBeGreaterThan(loose.match)
+    for (const font of loose.better) {
+      expect(font.match).toBeGreaterThan(loose.match)
+    }
 
     expect((await compare('Ubuntu', 'Ubuntu')).better).toEqual([])
   })
@@ -48,10 +51,12 @@ describe('suggesting pairs for a font', () => {
 
   it('offers --top fonts of each kind, from 1 to 50 and nothing else', async () => {
     const seven = await suggest('Montserrat', '--top', '7')
-    for (const list of Object.values(seven.suggestions)) expect(list).toHaveLength(7)
+    for (const list of Object.values(seven.suggestions)) {
+      expect(list).toHaveLength(7)
+    }
 
     for (const top of ['0', '51', '2.5']) {
-      const result = await run(['suggest', 'Montserrat', '--top', top], db)
+      const result = await run(['suggest', 'Montserrat', '--top', top], { db })
       expect(result.code).not.toBe(0)
     }
   })
@@ -59,21 +64,23 @@ describe('suggesting pairs for a font', () => {
 
 describe('naming a font loosely', () => {
   it('reads any letter case as the same font, without a question', async () => {
-    const result = await run(['suggest', 'jetbrains mono', '--json'], db)
-    expect(JSON.parse(result.stdout).font).toBe('JetBrains Mono')
+    const result = await run(['suggest', 'jetbrains mono', '--json'], { db })
+    const pairs: Pairs = JSON.parse(result.stdout)
+    expect(pairs.font).toBe('JetBrains Mono')
     expect(result.stderr).toBe('')
   })
 
   it('reads a misspelt or partial name as the closest font and asks about it', async () => {
-    const misspelt = await run(['suggest', 'Montserat', '--json'], db)
-    const partial = await run(['suggest', 'plex mono', '--json'], db)
-    expect(JSON.parse(misspelt.stdout).font).toBe('Montserrat')
+    const misspelt = await run(['suggest', 'Montserat', '--json'], { db })
+    const partial = await run(['suggest', 'plex mono', '--json'], { db })
+    const pairs: Pairs = JSON.parse(misspelt.stdout)
+    expect(pairs.font).toBe('Montserrat')
     expect(misspelt.stderr.trim()).toBe('Did you mean Montserrat?')
     expect(partial.stderr.trim()).toBe('Did you mean IBM Plex Mono?')
   })
 
   it('fails in one line on a name like no font', async () => {
-    const result = await run(['suggest', 'xqzvwkjh'], db)
+    const result = await run(['suggest', 'xqzvwkjh'], { db })
     expect(result.code).not.toBe(0)
     expect(result.stderr.trim()).toBe('error: No font named "xqzvwkjh"')
   })
@@ -83,7 +90,7 @@ describe('naming a font by its files', () => {
   it('reads a folder of faces as its regular face', async () => {
     const folder = await compare(fixturePath('lato'), 'Montserrat')
     const regular = await compare(fixturePath('lato/Lato-Regular.ttf'), 'Montserrat')
-    expect(regular.fonts[0].name).toBe('Lato')
+    expect(regular.fonts[0]?.name).toBe('Lato')
     expect(folder).toEqual(regular)
   })
 
@@ -93,28 +100,32 @@ describe('naming a font by its files', () => {
     sqlite.run('DELETE FROM font WHERE name = ?', ['Gafata'])
     sqlite.close()
 
-    await run(['add', fixturePath('Gafata-Regular.ttf')], own)
+    await run(['add', fixturePath('Gafata-Regular.ttf')], { db: own })
     const dead = 'http://127.0.0.1:9'
     const offline = { HTTPS_PROXY: dead, HTTP_PROXY: dead }
-    const result = await run(['suggest', 'gafata', '--json'], own, offline)
-    expect(JSON.parse(result.stdout).font).toBe('Gafata')
+    const result = await run(['suggest', 'gafata', '--json'], { db: own, env: offline })
+    const pairs: Pairs = JSON.parse(result.stdout)
+    expect(pairs.font).toBe('Gafata')
   })
 })
 
 describe('the output', () => {
-  it('is one line of JSON with --json, or when CI is set', async () => {
-    const flagged = await run(['compare', 'Montserrat', 'JetBrains Mono', '--json'], db)
-    const inCi = await run(['compare', 'Montserrat', 'JetBrains Mono'], db, { CI: 'true' })
+  it('is one line of JSON, whole matches and licenses, with --json or under CI', async () => {
+    const flagged = await run(['compare', 'Montserrat', 'JetBrains Mono', '--json'], { db })
+    const inCi = await run(
+      ['compare', 'Montserrat', 'JetBrains Mono'],
+      { db, env: { CI: 'true' } },
+    )
     expect(flagged.stdout.trimEnd().split('\n')).toHaveLength(1)
     expect(inCi.stdout).toBe(flagged.stdout)
 
-    const parsed: Comparison = JSON.parse(flagged.stdout)
+    const parsed: ComparisonReport = JSON.parse(flagged.stdout)
     expect(Number.isInteger(parsed.match)).toBe(true)
     expect(parsed.fonts.map(font => font.license)).toEqual(['OFL', 'OFL'])
   })
 
   it('links font names to their specimen pages where the terminal can', async () => {
-    const result = await run(['suggest', 'Montserrat'], db, { FORCE_HYPERLINK: '1' })
+    const result = await run(['suggest', 'Montserrat'], { db, env: { FORCE_HYPERLINK: '1' } })
     expect(result.stdout).toContain('\u001B]8;;https://fonts.google.com/specimen/')
   })
 })

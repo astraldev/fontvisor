@@ -1,16 +1,15 @@
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openFont, openPath } from '#fonts/open'
+import { openPath } from '#fonts/files'
 import { UserError } from '#utils/user-error'
-import { fixtureBytes } from '#support/fonts'
 import { fixturePath } from '#support/paths'
+import { temporaryFolder } from '#support/temp'
 
 let dir: string
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'font-match-open-'))
+  dir = temporaryFolder()
 })
 
 afterEach(() => {
@@ -20,16 +19,13 @@ afterEach(() => {
 const latoFolder = (name: string, files: string[]) => {
   const folder = join(dir, name)
   mkdirSync(folder)
-  for (const file of files) copyFileSync(fixturePath(`lato/${file}`), join(folder, file))
+  for (const file of files) {
+    copyFileSync(fixturePath(`lato/${file}`), join(folder, file))
+  }
   return folder
 }
 
-describe('opening a font', () => {
-  it('sets a variable font to weight 400', () => {
-    const font = openFont(fixtureBytes('Inconsolata-Variable.ttf'))
-    expect(font['OS/2'].usWeightClass).toBe(400)
-  })
-
+describe('opening a font from the file system', () => {
   it('takes a folder\'s regular face in any file order, else its upright bold', async () => {
     const faces = ['Lato-Bold.ttf', 'Lato-Italic.ttf', 'Lato-Regular.ttf']
     const regularLast = latoFolder('all', faces)

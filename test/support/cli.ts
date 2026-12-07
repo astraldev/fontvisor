@@ -1,26 +1,4 @@
-import { root } from '#support/paths'
-
-interface Licensed {
-  name: string
-  license: string
-}
-
-interface Ranked extends Licensed {
-  match: number
-}
-
-export interface Suggestions {
-  font: string
-  kind: string
-  suggestions: Record<string, Ranked[]>
-}
-
-export interface Comparison {
-  fonts: [Licensed, Licensed]
-  match: number
-  unlike: string[]
-  better: Ranked[]
-}
+import { root } from './paths'
 
 interface Result {
   code: number
@@ -28,17 +6,23 @@ interface Result {
   stderr: string
 }
 
-export async function run(
-  args: string[],
-  db: string,
-  env: Record<string, string> = {},
-): Promise<Result> {
+type RunOptions = {
+  /** The database file the CLI reads, never the shipped one. */
+  db: string
+  /** Variables added to the environment. `CI` is unset unless given here. */
+  env?: Record<string, string>
+}
+
+export async function run(args: string[], options: RunOptions): Promise<Result> {
+  const env = options.env ?? {}
   const clean: Record<string, string | undefined> = {
     ...process.env,
     ...env,
-    FONT_MATCH_DB: db,
+    FONT_MATCH_DB: options.db,
   }
-  if (!('CI' in env)) delete clean.CI
+  if (!('CI' in env)) {
+    delete clean.CI
+  }
   const proc = Bun.spawn(['bun', 'src/cli.ts', ...args], {
     cwd: root,
     env: clean,
@@ -46,15 +30,15 @@ export async function run(
     stderr: 'pipe',
   })
   const [stdout, stderr, code] = await Promise.all([
-    proc.stdout.text(),
-    proc.stderr.text(),
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
     proc.exited,
   ])
   return { code, stdout, stderr }
 }
 
-export async function json<T>(args: string[], db: string): Promise<T> {
-  const result = await run([...args, '--json'], db)
+export async function json<T>(args: string[], options: RunOptions): Promise<T> {
+  const result = await run([...args, '--json'], options)
   if (result.code !== 0) throw new Error(`exit ${result.code}: ${result.stderr}`)
   const parsed: T = JSON.parse(result.stdout)
   return parsed

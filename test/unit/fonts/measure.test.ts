@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { measure } from '#fonts/measure'
-import { openFont } from '#fonts/open'
-import { fixtureBytes, fixtureFont } from '#support/fonts'
+import { fixtureFont } from '#support/fonts'
 
 const measured = (file: string) => measure(fixtureFont(file))
 
@@ -20,8 +19,10 @@ describe('measuring a font', () => {
     expect(serif.contrast).toBeLessThan(regular.contrast)
   })
 
-  it('fails with a message, not a crash in the font parser, when letters are missing', () => {
-    const empty = openFont(fixtureBytes('lato/Lato-Regular.ttf')).createSubset().encode()
-    expect(() => measure(openFont(new Uint8Array(empty)))).toThrow(/has no character map/)
+  it('fails naming the letter when a font lacks one it reads', () => {
+    const lato = fixtureFont('lato/Lato-Regular.ttf')
+    const withoutG = (letter: string) => (letter === 'g' ? null : lato.glyph(letter))
+    const noG = { ...lato, glyph: withoutG }
+    expect(() => measure(noG)).toThrow('Lato has no "g"')
   })
 })

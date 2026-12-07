@@ -1,12 +1,11 @@
-import { copyFileSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { root } from '#support/paths'
+import { root } from './paths'
+import { temporaryFolder } from './temp'
 
 /** A temporary copy of data/fonts.db. */
 export function copyDatabase(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'font-match-'))
-  const file = join(dir, 'fonts.db')
+  const file = join(temporaryFolder(), 'fonts.db')
   copyFileSync(join(root, 'data/fonts.db'), file)
   return file
 }
