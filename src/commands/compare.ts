@@ -24,8 +24,12 @@ export default defineCommand({
     },
     second: {
       type: 'positional',
-      required: true,
-      description: 'The second font, given the same way as the first',
+      required: false,
+      description: 'The second font, given the same way as the first, or with --to',
+    },
+    to: {
+      type: 'string',
+      description: 'The second font, named as in compare Inter --to Roboto',
     },
     alternatives: {
       type: 'string',
@@ -43,10 +47,19 @@ export default defineCommand({
       throw new UserError(`--alternatives must be a whole number ${range}`)
     }
 
+    if (args.second && args.to) {
+      throw new UserError(`Name the second font once: "${args.second}" or --to "${args.to}"`)
+    }
+
+    const second = args.to ?? args.second
+    if (!second) {
+      throw new UserError('Name a second font, as in compare Inter --to Roboto')
+    }
+
     const db = new FontDatabase()
     const catalogue = db.all()
     const a = await findFont(args.first, db)
-    const b = await findFont(args.second, db)
+    const b = await findFont(second, db)
     const report = compareFonts(a, b, catalogue, { alternatives })
     const guesses = [a, b].filter(font => font.guessed).map(font => font.name)
 

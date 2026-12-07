@@ -35,6 +35,15 @@ describe('comparing two fonts', () => {
 
     expect((await compare('Ubuntu', 'Ubuntu')).alternatives).toEqual([])
   })
+
+  it('takes the second font with --to, and asks for it when it is missing', async () => {
+    const named = await json<ComparisonReport>(['compare', 'Inter', '--to', 'Roboto'], { db })
+    expect(named).toEqual(await compare('Inter', 'Roboto'))
+
+    const missing = await run(['compare', 'Inter'], { db })
+    expect(missing.code).toBe(1)
+    expect(missing.stderr).toContain('Name a second font, as in compare Inter --to Roboto')
+  })
 })
 
 describe('suggesting pairs for a font', () => {

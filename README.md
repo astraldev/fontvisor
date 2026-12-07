@@ -81,6 +81,13 @@ Pass both fonts to `compare`:
 fontvisor compare Montserrat "JetBrains Mono"
 ```
 
+To make the command read as a sentence, name the second font with `--to` instead. The two forms
+give the same result:
+
+```bash
+fontvisor compare Montserrat --to "JetBrains Mono"
+```
+
 ```text
   Montserrat × JetBrains Mono OFL / OFL
   ━━━━──────  36%  loose pair
