@@ -1,9 +1,11 @@
 import { Database } from 'bun:sqlite'
+import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { ComparisonReport, Pairs } from '~/types'
 import { json, run } from '#support/cli'
 import { copyDatabase } from '#support/database'
 import { fixturePath } from '#support/paths'
+import { temporaryFolder } from '#support/temp'
 
 let db: string
 
@@ -92,6 +94,35 @@ describe('pairing a font with fonts of one kind', () => {
       const result = await run(['pair', 'Montserrat', '--top', top], { db })
       expect(result.code).not.toBe(0)
       expect(result.stderr.trim()).toBe('error: --top must be a whole number from 1 to 50')
+    }
+  })
+})
+
+describe('listing the stored fonts', () => {
+  type Listed = { name: string, kind: string, license: string | null }
+  const list = (...args: string[]) => json<Listed[]>(['list', ...args], { db })
+
+  it('lists a named font first, then 5 of each kind that pair with it', async () => {
+    const related = await list('Montserrat')
+    expect(related[0]?.name).toBe('Montserrat')
+    const kinds = related.slice(1).map(font => font.kind)
+    const five = (kind: string) => Array.from({ length: 5 }, () => kind)
+    expect(kinds).toEqual([...five('sans'), ...five('mono'), ...five('serif')])
+  })
+
+  it('ranks only the --kind and --license fonts that pair with the named font', async () => {
+    const serifs = await list('Montserrat', '--kind', 'serif', '--license', 'ofl')
+    expect(serifs).toHaveLength(5)
+    expect(serifs.every(font => font.kind === 'serif' && font.license === 'OFL')).toBe(true)
+  })
+
+  it('writes the same fonts to --html', async () => {
+    const page = join(temporaryFolder(), 'monos.html')
+    const monos = await list('Montserrat', '--kind', 'mono')
+    await run(['list', 'Montserrat', '--kind', 'mono', '--html', page], { db })
+    const html = await Bun.file(page).text()
+    for (const font of monos) {
+      expect(html).toContain(font.name)
     }
   })
 })

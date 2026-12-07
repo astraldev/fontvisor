@@ -188,6 +188,15 @@ List the stored fonts, narrowed by kind or license if you want:
 fontvisor list --kind mono --license OFL
 ```
 
+Name a font to list it with the fonts that pair with it. The named font comes first, then the 5
+best of its own kind, as `pair` ranks them, then the 5 best of each other kind, as `suggest` ranks
+them. A misspelt or partial name works as it does in `suggest`. With `--kind`, only that kind is
+ranked:
+
+```bash
+fontvisor list inter --kind serif
+```
+
 To browse them, write a page that shows each font in its own face:
 
 ```bash
