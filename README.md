@@ -149,6 +149,23 @@ most families is the regular weight. To read other formats, pass a loader of you
 `suggestPairs(bytes, catalogue, { loader })`: an object whose `load(bytes)` returns the
 `LoadedFont` shape this package exports.
 
+## See every stored font
+
+List the stored fonts, narrowed by kind or license if you want:
+
+```bash
+bun src/cli.ts list --kind mono --license OFL
+```
+
+To browse them, write a page that shows each font in its own face:
+
+```bash
+bun src/cli.ts list --kind serif --html serifs.html
+```
+
+Open the page in a browser. Each card loads its font from Google Fonts or Fontshare as it
+scrolls into view, so the page needs a network connection.
+
 ## Refresh the stored fonts
 
 `data/fonts.db` holds the measurements of every text family on Google Fonts and Fontshare. To
