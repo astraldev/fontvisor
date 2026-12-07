@@ -1,40 +1,154 @@
 # font-match
 
-Pair fonts by measuring their letterforms. Give it any font and it suggests the closest sans, serif and mono
-fonts of the other kinds.
+font-match tells you which fonts pair with a font you already use, how well two fonts pair, and
+the license each font comes under. It decides by measuring the shapes of the letters, such as
+the x-height, the stroke weight and the shape of the `o`, never by font names or categories.
 
 > This project is maintained by Claude. Avoid writing to it yourself,
 > as claude may not be happy with your human slop
 
+## Install
+
+Install the dependencies with Bun, then run each command through `bun src/cli.ts`:
+
 ```bash
 bun install
+```
+
+## Find fonts that pair with yours
+
+Pass the font you use to `suggest`:
+
+```bash
 bun src/cli.ts suggest Montserrat
 ```
 
-## Commands
+```text
+  Pairs for Montserrat sans
 
-| Command | What it does |
-| --- | --- |
-| `suggest <font>` | The 3 closest fonts of each other kind: a sans gets serifs and monos, a mono gets sans and serifs. `--top 5` |
-| `compare <a> <b>` | Every feature of two fonts side by side, and how far apart they are. |
-| `add <file…>` | Measures local `.ttf`, `.otf`, `.woff` or `.woff2` files into the database, so `suggest` can offer them. |
-| `sync` | Re-measures every Google Fonts sans, serif and mono family (about a minute). |
+  mono
+  ██████░░░░  60%  Atkinson Hyperlegible Mono  OFL · more overshoot · heavier
+  ██████░░░░  59%  Red Hat Mono                OFL · shorter x-height · more overshoot
+  ██████░░░░  58%  Inconsolata                 OFL · more overshoot · narrower o
 
-A font is a file, a name in the database, or any Google Fonts family. Typos resolve to the nearest name.
-`--agents` (on by default when `CI` is set) prints one line of JSON instead of the styled table.
+  serif
+  ██████░░░░  60%  Hepta Slab                  OFL · shorter x-height · more overshoot
+  █████░░░░░  52%  Roboto Serif                OFL · more contrast · heavier
+  █████░░░░░  52%  Epunda Slab                 OFL · narrower o · heavier
+```
 
-## How it works
+A sans font gets the 3 closest mono and serif fonts, a mono gets sans and serif fonts, and a
+serif gets mono and sans fonts. Each line gives the match, the license, and the two biggest
+ways the suggested font looks different from yours. Add `--top 10` to see up to 50 fonts of
+each kind.
 
-Matching uses only what is measured from the glyphs, never names or categories.
+The match is 100% when two fonts measure the same. A font and the mono its own designers drew
+for it usually score over 80%. Two fonts picked at random score about 30%.
 
-1. **Measure.** The glyphs `o n x H a g c e d p` are flattened to polygons, and lines and rays are cast through
-   them. Ink follows the nonzero winding rule, so overlapping contours in variable fonts read as one stroke.
-   Lengths are relative to the cap height or x-height, so fonts of any size compare. A font is mono when its
-   glyphs share one advance width, and serif when the feet of `n` are wider than its stem.
-2. **Store.** `data/fonts.db` holds one row per font and one column per feature.
-3. **Match.** Each feature gap is divided by that feature's tolerance in `src/match.ts`, and the gaps are summed.
+## Check how well two fonts pair
 
-## Accuracy
+Pass both fonts to `compare`:
 
-`bun scripts/eval.ts` takes every family that ships its own mono (`Fira Sans` and `Fira Mono`, `Source Sans 3` and
-`Source Code Pro`) and prints where that mono ranks among all monos. Today: first for 28 of 39 faces, top 3 for 33.
+```bash
+bun src/cli.ts compare Montserrat "JetBrains Mono"
+```
+
+```text
+  Montserrat × JetBrains Mono OFL / OFL
+  ████░░░░░░  36%  loose pair
+
+  Shared              x-height · contrast · stress · e opening · a shape · g shape
+  JetBrains Mono has  squarer o · narrower o · shorter ascenders
+
+  Better mono fonts for Montserrat
+  ██████░░░░  60%  Atkinson Hyperlegible Mono  OFL
+  ██████░░░░  59%  Red Hat Mono                OFL
+  ██████░░░░  58%  Inconsolata                 OFL
+```
+
+The `Shared` line names what the two fonts measure alike, and the next line names how the
+second font differs. When fonts of the second font's kind pair better with the first, up to 3
+of them are listed below. A pair scores very close from 75%, a good pair from 55% and a loose
+pair from 35%.
+
+## Use a font from your computer
+
+Pass a font file or a folder of font files wherever a font name goes:
+
+```bash
+bun src/cli.ts suggest ~/Downloads/Lato
+```
+
+A folder is read as its regular face: the upright face whose weight is nearest 400, so a
+family's Bold and Italic files do not change the result. The files can be `.ttf`, `.otf`,
+`.woff`, `.woff2` or `.ttc`.
+
+To have `suggest` and `compare` offer your own fonts as well, store them with `add`:
+
+```bash
+bun src/cli.ts add ~/Downloads/Lato
+```
+
+## Name fonts the way you remember them
+
+A font name works in any letter case, misspelt, or shortened to part of the name. The tool
+shows the results for the font it thinks you meant and asks about it above them, so
+`suggest "plex mono"` prints `Did you mean IBM Plex Mono?` and the results for IBM Plex Mono. A
+Google Fonts or Fontshare family that is not stored yet is downloaded and measured the first
+time you name it, which needs a network connection.
+
+## Read the results from a script or an agent
+
+Add `--json` to get one line of JSON instead of the styled output. Setting the `CI`
+environment variable turns it on without the flag.
+
+```bash
+bun src/cli.ts compare Montserrat "JetBrains Mono" --json
+```
+
+```json
+{"fonts":[{"name":"Montserrat","license":"OFL"},{"name":"JetBrains Mono","license":"OFL"}],"match":36,"unlike":["squarer o","narrower o","shorter ascenders"],"better":[{"name":"Atkinson Hyperlegible Mono","match":60,"license":"OFL"},{"name":"Red Hat Mono","match":59,"license":"OFL"},{"name":"Inconsolata","match":58,"license":"OFL"}]}
+```
+
+`suggest` returns `{ "font", "kind", "suggestions" }`, where `suggestions` holds a list of
+`{ "name", "match", "license" }` for each other kind. `match` is a whole percentage. `license`
+is `OFL`, `Apache 2.0`, `Ubuntu Font License`, `ITF Free Font License`, or an empty string
+when the font file names none of those.
+
+## Refresh the stored fonts
+
+`data/fonts.db` holds the measurements of every text family on Google Fonts and Fontshare. To
+pick up families added since, measure them all again:
+
+```bash
+bun src/cli.ts sync
+```
+
+This takes a minute or two. To keep a separate database, for tests for example, point the
+`FONT_MATCH_DB` environment variable at another file.
+
+## Check a change to font-match
+
+Run the type check, the linter and the tests:
+
+```bash
+bun check
+```
+
+```bash
+bun run lint
+```
+
+```bash
+bun run test
+```
+
+After a change to how fonts are measured or matched, also run the accuracy check:
+
+```bash
+bun scripts/eval.ts
+```
+
+It lists every font whose family also ships a mono, with the rank of that mono among all
+monos. The last line totals them, for example `own mono first: 31/63, top 3: 53/63`. A change
+that lowers those numbers made matching worse.
