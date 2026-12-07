@@ -1,6 +1,7 @@
 import { vi } from 'vitest'
 
-/** Makes every `fetch` answer with `body` as JSON, as a provider's catalogue would. */
-export function serveJson(body: unknown): void {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))))
+/** Makes `fetch` answer each URL with `respond(url)` as JSON, as a provider's API would. */
+export function serveJson(respond: (url: string) => unknown): void {
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(respond(url))))
+  vi.stubGlobal('fetch', fetch)
 }
