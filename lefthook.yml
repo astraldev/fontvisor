@@ -1,0 +1,10 @@
+pre-commit:
+  parallel: false
+  commands:
+    lint-fix:
+      glob: "*.{ts,mjs}"
+      run: bunx eslint --fix {staged_files}
+      stage_fixed: true
+
+    typecheck:
+      run: bun check
