@@ -5,15 +5,15 @@ import { FEATURES } from '#fonts/features'
 
 type FontEntry = {
   name: string
-  category: string
+  category: string | null
   source: string
-  license: string
+  license: string | null
   measurement: Measurement
 }
 
 const SHIPPED_PATH = resolve(import.meta.dirname, '../../data/fonts.db')
 const DEFAULT_PATH = process.env.FONT_MATCH_DB ?? SHIPPED_PATH
-const COLUMNS = FEATURES.map(({ key }) => key)
+const COLUMNS = FEATURES.map(feature => feature.key)
 
 /** Measured fonts: one row per family, one column per feature. */
 export class FontDatabase {
@@ -24,10 +24,10 @@ export class FontDatabase {
     this.db = new Database(path, { create: true, strict: true })
     this.db.run(`create table if not exists font (
       name text primary key,
-      category text not null,
+      category text,
       source text not null,
       kind text not null,
-      license text not null,
+      license text,
       ${COLUMNS.map(column => `${column} real not null`).join(',\n      ')}
     )`)
     const names = ['name', 'category', 'source', 'kind', 'license', ...COLUMNS]

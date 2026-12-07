@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import uFuzzy from '@leeoniya/ufuzzy'
 import type { FontRow, Target } from '~/types'
 import type { FontDatabase } from '#store/font-database'
@@ -5,7 +6,8 @@ import { PROVIDERS } from '#providers/registry'
 import { UserError } from '#utils/user-error'
 import { licenseOf } from './license'
 import { measure } from './measure'
-import { openFont, openPath } from './open'
+import { openPath } from './files'
+import { FontkitLoader } from '#fonts/loaders/fontkit'
 
 /** `uFuzzy.IntraMode.SingleError`, a const enum that is gone at runtime: one typo per word. */
 const SINGLE_ERROR = 1
@@ -27,27 +29,31 @@ function closestRow(rows: FontRow[], input: string): FontRow | undefined {
 /** The font that a path, or a loosely typed name, refers to. */
 export async function resolve(input: string, db: FontDatabase): Promise<Target> {
   const local = await openPath(input)
-  if (local) return { name: local.familyName, license: licenseOf(local), ...measure(local) }
+  if (local) {
+    const name = local.familyName ?? basename(input)
+    return { name, license: licenseOf(local), ...measure(local) }
+  }
 
   const known = db.find(input)
   if (known) return fromRow(known)
 
   for (const provider of PROVIDERS) {
+    let bytes: Uint8Array
     try {
-      const font = openFont(await provider.download(input))
-      const license = licenseOf(font)
-      const measurement = measure(font)
-      db.save({ name: input, category: '', source: provider.id, license, measurement })
-      return { name: input, license, ...measurement }
+      bytes = await provider.download(input)
     }
     catch {
       continue
     }
+    const font = new FontkitLoader().load(bytes)
+    const license = licenseOf(font)
+    const measurement = measure(font)
+    db.save({ name: input, category: null, source: provider.id, license, measurement })
+    return { name: input, license, ...measurement }
   }
 
   const closest = closestRow(db.all(), input)
   if (!closest) throw new UserError(`No font named "${input}"`)
 
-  console.error(`Did you mean ${closest.name}?`)
-  return fromRow(closest)
+  return { ...fromRow(closest), guessed: true }
 }

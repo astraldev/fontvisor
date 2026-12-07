@@ -15,12 +15,14 @@ function toFamily(entry: unknown): ProviderFamily | null {
   const { family, category, designers, primaryScript } = entry
   const named = typeof family === 'string' && typeof category === 'string'
   if (!named) throw new Error(SHAPE_CHANGED)
-  if (!Array.isArray(designers) || !designers.every(name => typeof name === 'string')) {
-    throw new Error(SHAPE_CHANGED)
-  }
+  if (!Array.isArray(designers)) throw new Error(SHAPE_CHANGED)
+
+  const listed: unknown[] = designers
+  const names = listed.filter(name => typeof name === 'string')
+  if (names.length !== listed.length) throw new Error(SHAPE_CHANGED)
   if (!TEXT_CATEGORIES.includes(category)) return null
 
-  return { name: family, category, designers, latin: !primaryScript }
+  return { name: family, category, designers: names, latin: !primaryScript }
 }
 
 export class GoogleFonts implements FontProvider {

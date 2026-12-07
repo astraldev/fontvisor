@@ -1,5 +1,6 @@
 import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
+import type { ComparisonReport } from '~/types'
 import { Comparison } from '#fonts/comparison'
 import { resolve } from '#fonts/resolve'
 import { providerFor } from '#providers/registry'
@@ -31,7 +32,8 @@ export default defineCommand({
     },
     json,
   },
-  async run({ args }) {
+  async run(context) {
+    const args = context.args
     const db = new FontDatabase()
     const a = await resolve(args.first, db)
     const b = await resolve(args.second, db)
@@ -44,28 +46,40 @@ export default defineCommand({
       .filter(match => match.comparison.percent > comparison.percent)
       .slice(0, BETTER_COUNT)
 
+    const guesses = [a, b].filter(font => font.guessed).map(font => font.name)
     if (args.json) {
-      const fonts = [a, b].map(({ name, license }) => ({ name, license }))
-      const betterShown = better.map(({ candidate, comparison }) => ({
-        name: candidate.name,
-        match: Math.round(comparison.percent),
-        license: candidate.license,
+      for (const name of guesses) {
+        console.error(`Did you mean ${name}?`)
+      }
+      const fonts = [a, b].map(font => ({ name: font.name, license: font.license }))
+      const betterShown = better.map(match => ({
+        name: match.candidate.name,
+        match: Math.round(match.comparison.percent),
+        license: match.candidate.license,
       }))
       const match = Math.round(comparison.percent)
-      console.log(JSON.stringify({ fonts, match, unlike, better: betterShown }))
+      const report: ComparisonReport = { fonts, match, unlike, better: betterShown }
+      console.log(JSON.stringify(report))
       return
     }
 
     const view = new TerminalView()
-    const licenses = [a, b].map(({ license }) => view.license(license)).join(' / ')
+    for (const name of guesses) {
+      console.error(view.guess(name))
+    }
+    const licenses = [a, b].map(font => view.license(font.license)).join(' / ')
     const unlikeLabel = `${b.name} has`
     const labelWidth = view.width(['Shared', unlikeLabel])
 
     console.log(`\n${view.heading(`${a.name} × ${b.name}`, licenses)}`)
     console.log(view.row(view.meter(comparison.percent), view.verdict(comparison.percent)))
     console.log()
-    if (shared.length) console.log(view.list('Shared', shared, labelWidth))
-    if (unlike.length) console.log(view.list(unlikeLabel, unlike, labelWidth))
+    if (shared.length) {
+      console.log(view.list(shared, { text: 'Shared', width: labelWidth }))
+    }
+    if (unlike.length) {
+      console.log(view.list(unlike, { text: unlikeLabel, width: labelWidth }))
+    }
     console.log()
 
     if (!better.length) {
@@ -75,12 +89,13 @@ export default defineCommand({
     }
 
     console.log(view.heading(`Better ${b.kind} fonts for ${a.name}`))
-    const width = view.width(better.map(({ candidate }) => candidate.name))
-    for (const { candidate, comparison } of better) {
-      const specimen = providerFor(candidate.source)?.specimen(candidate.name)
-      const license = styleText('dim', view.license(candidate.license))
-      const name = view.name(candidate.name, width, specimen)
-      console.log(view.row(view.meter(comparison.percent), name, license))
+    const width = view.width(better.map(match => match.candidate.name))
+    for (const match of better) {
+      const font = match.candidate
+      const url = providerFor(font.source)?.specimen(font.name)
+      const license = styleText('dim', view.license(font.license))
+      const name = view.name(font.name, { width, url })
+      console.log(view.row(view.meter(match.comparison.percent), name, license))
     }
     console.log()
   },

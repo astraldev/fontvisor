@@ -7,14 +7,14 @@ const TEXT_CATEGORY = /\b(?:Sans|Serif|Slab)\b/
 
 const SHAPE_CHANGED = 'Fontshare font list changed shape'
 
+function designerName(designer: unknown): string {
+  if (!isRecord(designer) || typeof designer.name !== 'string') throw new Error(SHAPE_CHANGED)
+  return designer.name
+}
+
 function designerNames(designers: unknown): string[] {
   if (!Array.isArray(designers)) throw new Error(SHAPE_CHANGED)
-  return designers.map((designer) => {
-    if (!isRecord(designer) || typeof designer.name !== 'string') {
-      throw new Error(SHAPE_CHANGED)
-    }
-    return designer.name
-  })
+  return designers.map(designerName)
 }
 
 /** Null for a family that is not a text face. Throws when an entry changed shape. */

@@ -1,4 +1,4 @@
-import type { Font } from 'fontkit'
+import type { LoadedFont } from '~/types'
 
 /** Each license by the words its URL or text uses, checked in order. */
 const LICENSES: { pattern: RegExp, name: string }[] = [
@@ -8,10 +8,7 @@ const LICENSES: { pattern: RegExp, name: string }[] = [
   { pattern: /fontshare\.com|Indian Type Foundry/i, name: 'ITF Free Font License' },
 ]
 
-/** The license a font file names in its name table, or '' when it names none this knows. */
-export function licenseOf(font: Font): string {
-  const url = font.getName('licenseURL', 'en') ?? ''
-  const text = font.getName('license', 'en') ?? ''
-  const named = `${url} ${text}`
-  return LICENSES.find(({ pattern }) => pattern.test(named))?.name ?? ''
+/** The license a font names in its name table, or null when it names none this knows. */
+export function licenseOf(font: LoadedFont): string | null {
+  return LICENSES.find(license => license.pattern.test(font.licenseText))?.name ?? null
 }

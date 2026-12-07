@@ -1,4 +1,4 @@
-import type { ProviderFamily } from '~/types'
+import type { FontRow, ProviderFamily } from '~/types'
 import { Comparison } from '#fonts/comparison'
 import { PROVIDERS } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
@@ -6,7 +6,9 @@ import { FontDatabase } from '#store/font-database'
 // Ranks each face's own-family mono among all monos.
 const families = new Map<string, ProviderFamily>()
 for (const provider of PROVIDERS) {
-  for (const family of await provider.families()) families.set(family.name, family)
+  for (const family of await provider.families()) {
+    families.set(family.name, family)
+  }
 }
 
 const rows = new FontDatabase().all()
@@ -22,13 +24,14 @@ for (const face of rows.filter(row => row.kind !== 'mono')) {
   const faceFamily = families.get(face.name)
   if (!faceFamily) continue
 
-  const own = monos.filter((mono) => {
+  const ownMono = (mono: FontRow) => {
     const monoFamily = families.get(mono.name)
-    return monoFamily && sameFamily(faceFamily, monoFamily)
-  }).map(mono => mono.name)
+    return monoFamily !== undefined && sameFamily(faceFamily, monoFamily)
+  }
+  const own = monos.filter(ownMono).map(mono => mono.name)
   if (!own.length) continue
 
-  const order = Comparison.rank(face, monos).map(({ candidate }) => candidate.name)
+  const order = Comparison.rank(face, monos).map(match => match.candidate.name)
   const place = Math.min(...own.map(name => order.indexOf(name) + 1))
   places.push(place)
   const columns = [String(place).padStart(3), face.name.padEnd(28), face.kind.padEnd(5)]

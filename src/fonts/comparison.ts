@@ -1,4 +1,4 @@
-import type { Features, Gap } from '~/types'
+import type { FeatureDefinition, Features, Gap } from '~/types'
 import { FEATURES } from './features'
 
 /** Set so a font and its own family's mono score over 80%, and a random pair about 30%. */
@@ -10,12 +10,13 @@ export class Comparison {
   readonly percent: number
 
   constructor(first: Features, second: Features) {
-    this.gaps = FEATURES.map((feature) => {
+    const gapOf = (feature: FeatureDefinition) => {
       const difference = first[feature.key] - second[feature.key]
       return { feature, gap: difference / feature.tolerance }
-    })
+    }
+    this.gaps = FEATURES.map(gapOf)
 
-    const distance = this.gaps.reduce((sum, { gap }) => sum + Math.abs(gap), 0)
+    const distance = this.gaps.reduce((sum, gap) => sum + Math.abs(gap.gap), 0)
     this.percent = 100 * Math.exp(-distance / MATCH_SCALE)
   }
 
@@ -30,14 +31,14 @@ export class Comparison {
 
   /** The names of the features less than `most` tolerances apart. */
   shared(most: number): string[] {
-    const close = this.gaps.filter(({ gap }) => Math.abs(gap) < most)
-    return close.map(({ feature }) => feature.name)
+    const close = this.gaps.filter(gap => Math.abs(gap.gap) < most)
+    return close.map(gap => gap.feature.name)
   }
 
   /** Features at least `least` apart, largest first, worded as how the second font looks. */
   differences(least: number): string[] {
-    const apart = this.gaps.filter(({ gap }) => Math.abs(gap) >= least)
+    const apart = this.gaps.filter(gap => Math.abs(gap.gap) >= least)
     const largestFirst = apart.toSorted((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
-    return largestFirst.map(({ feature, gap }) => (gap < 0 ? feature.more : feature.less))
+    return largestFirst.map(gap => (gap.gap < 0 ? gap.feature.more : gap.feature.less))
   }
 }

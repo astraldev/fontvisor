@@ -3,7 +3,7 @@ import { defineCommand } from 'citty'
 import type { FontProvider, ProviderFamily } from '~/types'
 import { licenseOf } from '#fonts/license'
 import { measure } from '#fonts/measure'
-import { openFont } from '#fonts/open'
+import { FontkitLoader } from '#fonts/loaders/fontkit'
 import { PROVIDERS } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
 
@@ -11,7 +11,7 @@ const CONCURRENCY = 8
 
 async function store(db: FontDatabase, provider: FontProvider, family: ProviderFamily) {
   try {
-    const font = openFont(await provider.download(family.name))
+    const font = new FontkitLoader().load(await provider.download(family.name))
     db.save({
       name: family.name,
       category: family.category,
@@ -38,7 +38,9 @@ export default defineCommand({
     for (const provider of PROVIDERS) {
       const families = await provider.families()
       const queue = families.filter(family => !seen.has(family.name))
-      for (const family of queue) seen.add(family.name)
+      for (const family of queue) {
+        seen.add(family.name)
+      }
 
       const total = queue.length
       const worker = async () => {

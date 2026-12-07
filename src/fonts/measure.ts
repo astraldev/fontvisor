@@ -1,16 +1,25 @@
-import type { Font } from 'fontkit'
-import type { Kind, Measurement, Point, Span } from '~/types'
+import type { Kind, LoadedFont, Measurement, Point, Span } from '~/types'
 import { GLYPHS } from './features'
 import { Outline } from './outline'
 
-const STRESS_ANGLES = 72
-/** Height of the probe through the feet of "n", per x-height: below any serif's top. */
-const FOOT_HEIGHT = 0.03
-/** A foot this many times wider than its stem is a serif. */
-const SERIF_RATIO = 1.4
+/** Where measuring probes each glyph, and the thresholds it reads the probes by. */
+const PROBE = {
+  /** Rays cast from the centre of "o" to read its stress. */
+  stressAngles: 72,
+  /** Height of the line through the feet of "n", per x-height: below any serif's top. */
+  footHeight: 0.03,
+  /** A foot this many times wider than its stem is a serif. */
+  serifRatio: 1.4,
+  /** Where the lines through "c" and "e" cross, as a share of the glyph's width. */
+  cOpening: 0.9,
+  eOpening: 0.85,
+  /** Ink runs on the middle vertical of a two-storey "a" and "g". */
+  twoStoreyARuns: 3,
+  twoStoreyGRuns: 4,
+}
 
-function length([start, end]: Span): number {
-  return end - start
+function length(span: Span): number {
+  return span[1] - span[0]
 }
 
 function firstSpan(spans: Span[], what: string): Span {
@@ -19,8 +28,9 @@ function firstSpan(spans: Span[], what: string): Span {
   return span
 }
 
-/** Widest inkless stretch from `from` to `to`, so a probe past a terminal reads as open. */
-function widestGap(spans: Span[], from: number, to: number): number {
+/** Widest inkless stretch within `bounds`, so a probe past a terminal reads as open. */
+function widestGap(spans: Span[], bounds: Span): number {
+  const [from, to] = bounds
   const edges = [from, ...spans.flat(), to]
   let gap = 0
   for (let i = 0; i < edges.length; i += 2) {
@@ -32,18 +42,10 @@ function widestGap(spans: Span[], from: number, to: number): number {
 }
 
 /** Lengths are relative to cap height or x-height, so any units-per-em compare. */
-export function measure(font: Font): Measurement {
-  const fontName = font.familyName || 'This font'
+export function measure(font: LoadedFont): Measurement {
   const glyph = (character: string) => {
-    const codePoint = character.codePointAt(0) ?? 0
-    let found
-    try {
-      found = font.glyphForCodePoint(codePoint)
-    }
-    catch {
-      throw new Error(`${fontName} has no character map`)
-    }
-    if (found.id === 0) throw new Error(`${fontName} has no "${character}"`)
+    const found = font.glyph(character)
+    if (!found) throw new Error(`${font.familyName ?? 'This font'} has no "${character}"`)
     return found
   }
   const outline = (character: string) => Outline.fromGlyph(glyph(character))
@@ -69,21 +71,26 @@ export function measure(font: Font): Measurement {
   // Stress: the sin 2θ part of the o's stroke thickness, averaged over every angle.
   let tilt = 0
   let total = 0
-  for (let k = 0; k < STRESS_ANGLES; k++) {
-    const angle = (2 * Math.PI * k) / STRESS_ANGLES
+  for (let k = 0; k < PROBE.stressAngles; k++) {
+    const angle = (2 * Math.PI * k) / PROBE.stressAngles
     const thickness = length(firstSpan(o.ray(centre, angle), 'the stroke of o'))
     tilt += thickness * Math.sin(2 * angle)
     total += thickness
   }
 
   const stem = length(firstSpan(n.row(xHeight / 2), 'the stem of n'))
-  const foot = length(firstSpan(n.row(xHeight * FOOT_HEIGHT), 'the foot of n'))
+  const foot = length(firstSpan(n.row(xHeight * PROBE.footHeight), 'the foot of n'))
   const advances = new Set([...GLYPHS].map(character => glyph(character).advanceWidth))
-  let kind: Kind = foot / stem > SERIF_RATIO ? 'serif' : 'sans'
-  if (advances.size === 1) kind = 'mono'
+  let kind: Kind = 'sans'
+  if (advances.size === 1) {
+    kind = 'mono'
+  }
+  else if (foot / stem > PROBE.serifRatio) {
+    kind = 'serif'
+  }
 
-  const cOpening = widestGap(c.column(c.left + c.width * 0.9), c.bottom, c.top)
-  const eOpening = widestGap(e.column(e.left + e.width * 0.85), e.bottom, e.top)
+  const cOpening = widestGap(c.column(c.left + c.width * PROBE.cOpening), [c.bottom, c.top])
+  const eOpening = widestGap(e.column(e.left + e.width * PROBE.eOpening), [e.bottom, e.top])
 
   return {
     kind,
@@ -99,8 +106,8 @@ export function measure(font: Font): Measurement {
       oWide: o.width / o.height,
       cAperture: cOpening / xHeight,
       eAperture: eOpening / xHeight,
-      aStorey: a.column(a.left + a.width / 2).length >= 3 ? 1 : 0,
-      gStorey: g.column(g.left + g.width / 2).length >= 4 ? 1 : 0,
+      aStorey: a.column(a.left + a.width / 2).length >= PROBE.twoStoreyARuns ? 1 : 0,
+      gStorey: g.column(g.left + g.width / 2).length >= PROBE.twoStoreyGRuns ? 1 : 0,
     },
   }
 }

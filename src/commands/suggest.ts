@@ -1,7 +1,6 @@
 import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
-import type { Kind } from '~/types'
-import { Comparison } from '#fonts/comparison'
+import { pairsFor } from '#fonts/pairs'
 import { resolve } from '#fonts/resolve'
 import { providerFor } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
@@ -9,7 +8,6 @@ import { TerminalView } from '#utils/terminal-view'
 import { UserError } from '#utils/user-error'
 import { json } from './args'
 
-const KINDS: Kind[] = ['mono', 'sans', 'serif']
 const MAX_TOP = 50
 
 export default defineCommand({
@@ -30,46 +28,42 @@ export default defineCommand({
     },
     json,
   },
-  async run({ args }) {
+  async run(context) {
+    const args = context.args
     const top = Number(args.top)
     if (!Number.isInteger(top) || top < 1 || top > MAX_TOP) {
       throw new UserError(`--top must be a whole number from 1 to ${MAX_TOP}`)
     }
 
     const db = new FontDatabase()
+    const catalogue = db.all()
     const target = await resolve(args.font, db)
-    const others = db.all().filter(row => row.name !== target.name)
-    const groups = KINDS.filter(kind => kind !== target.kind).map((kind) => {
-      const candidates = others.filter(row => row.kind === kind)
-      return { kind, matches: Comparison.rank(target.features, candidates).slice(0, top) }
-    })
+    const pairs = pairsFor(target, catalogue, { top })
 
     if (args.json) {
-      const suggestions = Object.fromEntries(groups.map(({ kind, matches }) => {
-        const shown = matches.map(({ candidate, comparison }) => ({
-          name: candidate.name,
-          match: Math.round(comparison.percent),
-          license: candidate.license,
-        }))
-        return [kind, shown]
-      }))
-      console.log(JSON.stringify({ font: target.name, kind: target.kind, suggestions }))
+      if (target.guessed) {
+        console.error(`Did you mean ${target.name}?`)
+      }
+      console.log(JSON.stringify(pairs))
       return
     }
 
+    const sources = new Map(catalogue.map(row => [row.name, row.source]))
     const view = new TerminalView()
-    const shown = groups.flatMap(({ matches }) => matches)
-    const width = view.width(shown.map(({ candidate }) => candidate.name))
-    console.log(`\n${view.heading(`Pairs for ${target.name}`, target.kind)}`)
+    if (target.guessed) {
+      console.error(view.guess(target.name))
+    }
+    const groups = Object.entries(pairs.suggestions)
+    const width = view.width(groups.flatMap(group => group[1].map(font => font.name)))
+    console.log(`\n${view.heading(`Pairs for ${pairs.font}`, pairs.kind)}`)
 
-    for (const { kind, matches } of groups) {
+    for (const [kind, fonts] of groups) {
       console.log(`\n${view.heading(kind)}`)
-      for (const { candidate, comparison } of matches) {
-        const specimen = providerFor(candidate.source)?.specimen(candidate.name)
-        const differences = comparison.differences(0).slice(0, 2)
-        const notes = [view.license(candidate.license), ...differences].join(' · ')
-        const name = view.name(candidate.name, width, specimen)
-        console.log(view.row(view.meter(comparison.percent), name, styleText('dim', notes)))
+      for (const font of fonts) {
+        const specimen = providerFor(sources.get(font.name) ?? '')?.specimen(font.name)
+        const notes = [view.license(font.license), ...font.differences].join(' · ')
+        const name = view.name(font.name, { width, url: specimen })
+        console.log(view.row(view.meter(font.match), name, styleText('dim', notes)))
       }
     }
     console.log()

@@ -2,7 +2,7 @@ import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
 import { licenseOf } from '#fonts/license'
 import { measure } from '#fonts/measure'
-import { openPath } from '#fonts/open'
+import { openPath } from '#fonts/files'
 import { FontDatabase } from '#store/font-database'
 import { UserError } from '#utils/user-error'
 
@@ -18,15 +18,18 @@ export default defineCommand({
       description: 'Font files (.ttf, .otf, .woff, .woff2, .ttc) or folders of them',
     },
   },
-  async run({ args }) {
+  async run(context) {
+    const args = context.args
     const db = new FontDatabase()
     for (const path of args._) {
       const font = await openPath(path)
       if (!font) throw new UserError(`No font file at "${path}"`)
 
-      const measurement = measure(font)
       const name = font.familyName
-      db.save({ name, category: '', source: path, license: licenseOf(font), measurement })
+      if (!name) throw new UserError(`"${path}" names no font family to store it under`)
+
+      const measurement = measure(font)
+      db.save({ name, category: null, source: path, license: licenseOf(font), measurement })
       console.log(`added ${styleText('bold', name)} ${styleText('dim', measurement.kind)}`)
     }
   },

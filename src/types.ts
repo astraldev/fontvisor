@@ -31,20 +31,76 @@ export type Features = Record<Feature, number>
 export type Gap = { feature: FeatureDefinition, gap: number }
 
 export type Measurement = { kind: Kind, features: Features }
-export type Target = { name: string, license: string } & Measurement
+
+/** A font that pairs with another: how well, its license, and how it looks different. */
+export type Pair = {
+  name: string
+  match: number
+  license: string | null
+  differences: string[]
+}
+export type Pairs = { font: string, kind: Kind, suggestions: Partial<Record<Kind, Pair[]>> }
+
+/** What `compare --json` prints: the two fonts, their match, and fonts that pair better. */
+export type ComparisonReport = {
+  fonts: { name: string, license: string | null }[]
+  match: number
+  unlike: string[]
+  better: Omit<Pair, 'differences'>[]
+}
+export type Target = {
+  name: string
+  license: string | null
+  /** True when the name came from a typo or part of a name, so the user is asked. */
+  guessed?: boolean
+} & Measurement
+
+/** A pen move in a glyph outline, in font units with y pointing up. */
+export type GlyphCommand =
+  | { type: 'move' | 'line', x: number, y: number }
+  | { type: 'quadratic', cx: number, cy: number, x: number, y: number }
+  | { type: 'cubic', c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number }
+  | { type: 'close' }
+
+export type LoadedGlyph = { advanceWidth: number, commands: GlyphCommand[] }
+
+/** A font as measuring needs it, whichever parser read the file. */
+export interface LoadedFont {
+  /** Null when the name table names no family. */
+  familyName: string | null
+  /** The family and style, such as `Lato Bold`, or null when the name table has none. */
+  fullName: string | null
+  /** The size of the em square, which every outline coordinate is measured in. */
+  unitsPerEm: number
+  /** The OS/2 weight class, such as 400 for regular. */
+  weight: number
+  /** True when the font slants, read from its italic angle. */
+  italic: boolean
+  /** The license URL and text from the name table, joined. */
+  licenseText: string
+  /** Null when the font has no glyph for the character. */
+  glyph(character: string): LoadedGlyph | null
+}
+
+/** Reads font file bytes into a `LoadedFont`. Each parser gets one. */
+export interface FontLoader {
+  load(bytes: Uint8Array): LoadedFont
+}
 
 export type Point = [x: number, y: number]
 export type Span = [start: number, end: number]
 
 export type FontRow = {
+  /** The family name, which identifies the row. */
   name: string
-  /** The provider's category, or '' for a local file. */
-  category: string
+  /** The provider's category, or null for a local file. */
+  category: string | null
   /** The provider's id, or the path of a local file. */
   source: string
+  /** Mono, serif or sans, as measured from the letters. */
   kind: Kind
-  /** The license the font file names, or '' when unknown. */
-  license: string
+  /** The license the font file names, or null when it names none this knows. */
+  license: string | null
 } & Features
 
 export type ProviderFamily = {
