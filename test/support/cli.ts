@@ -18,7 +18,7 @@ export async function run(args: string[], options: RunOptions): Promise<Result> 
   const clean: Record<string, string | undefined> = {
     ...process.env,
     ...env,
-    FONT_MATCH_DB: options.db,
+    FONTVISOR_DB: options.db,
   }
   if (!('CI' in env)) {
     delete clean.CI

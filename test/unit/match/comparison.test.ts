@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { Comparison } from '#fonts/comparison'
-import { FEATURES } from '#fonts/features'
-import { measure } from '#fonts/measure'
+import { Comparison } from '#match/comparison'
+import { FEATURES } from '#measure/features'
+import { measure } from '#measure/measure'
 import type { Feature, Features } from '~/types'
 import { fixtureFont } from '#support/fonts'
 

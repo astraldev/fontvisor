@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { FEATURES } from '#fonts/features'
+import { FEATURES } from '#measure/features'
 import { licenseOf } from '#fonts/license'
 import { FontkitLoader } from '#fonts/loaders/fontkit'
 import { OpentypeLoader } from '#fonts/loaders/opentype'
-import { measure } from '#fonts/measure'
+import { measure } from '#measure/measure'
 import { fixtureBytes } from '#support/fonts'
 
 describe('the two font loaders', () => {

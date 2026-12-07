@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { measure } from '#fonts/measure'
+import { measure } from '#measure/measure'
 import { fixtureFont } from '#support/fonts'
 
 const measured = (file: string) => measure(fixtureFont(file))

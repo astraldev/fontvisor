@@ -23,15 +23,15 @@ describe('comparing two fonts', () => {
     expect(own.match).toBeGreaterThan(unrelated.match)
   })
 
-  it('offers up to 3 better fonts, each above the pair, none for a perfect one', async () => {
+  it('offers up to 3 alternatives, each above the pair, none for a perfect one', async () => {
     const loose = await compare('Montserrat', 'JetBrains Mono')
-    expect(loose.better.length).toBeGreaterThan(0)
-    expect(loose.better.length).toBeLessThanOrEqual(3)
-    for (const font of loose.better) {
+    expect(loose.alternatives.length).toBeGreaterThan(0)
+    expect(loose.alternatives.length).toBeLessThanOrEqual(3)
+    for (const font of loose.alternatives) {
       expect(font.match).toBeGreaterThan(loose.match)
     }
 
-    expect((await compare('Ubuntu', 'Ubuntu')).better).toEqual([])
+    expect((await compare('Ubuntu', 'Ubuntu')).alternatives).toEqual([])
   })
 })
 

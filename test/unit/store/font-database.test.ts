@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { FontDatabase } from '#store/font-database'
 import type { Measurement } from '~/types'
-import { measure } from '#fonts/measure'
+import { measure } from '#measure/measure'
 import { fixtureFont } from '#support/fonts'
 import { temporaryFolder } from '#support/temp'
 

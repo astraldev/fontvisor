@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Outline } from '#fonts/outline'
+import { Outline } from '#measure/outline'
 import type { Point } from '~/types'
 
 /** A rectangle drawn counterclockwise, which reads as ink. */
