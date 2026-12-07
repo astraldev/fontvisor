@@ -1,7 +1,7 @@
 import type { FontRow } from '~/types'
 import { providerFor } from '#providers/registry'
 
-const SAMPLE = 'Hamburgefonstiv 0123'
+const SAMPLE = 'Sphinx of black quartz, judge my vow 0123456789'
 
 const ESCAPES: Record<string, string> = {
   '&': '&amp;',
@@ -51,11 +51,20 @@ export function gridPage(fonts: FontRow[]): string {
   .sample { font-size: 28px; margin: 0 0 12px; }
   .name { font-weight: 600; margin: 0; }
   .details { opacity: 0.6; margin: 4px 0 0; font-size: 14px; }
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center;
+    margin-bottom: 24px; }
+  h1 { margin: 0; }
+  input { flex: 1 1 280px; font: inherit; font-size: 18px; padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
   ${localFaces.join('\n  ')}
 </style>
 </head>
 <body>
-<h1>${fonts.length} fonts</h1>
+<header>
+  <h1>${fonts.length} fonts</h1>
+  <input type="text" value="${SAMPLE}" aria-label="Sample text">
+</header>
 <ul>
 ${fonts.map(card).join('\n')}
 </ul>
@@ -73,6 +82,13 @@ ${fonts.map(card).join('\n')}
   for (const card of document.querySelectorAll('[data-stylesheet]')) {
     load.observe(card)
   }
+
+  const samples = document.querySelectorAll('.sample')
+  document.querySelector('input').addEventListener('input', (event) => {
+    for (const sample of samples) {
+      sample.textContent = event.target.value
+    }
+  })
 </script>
 </body>
 </html>
