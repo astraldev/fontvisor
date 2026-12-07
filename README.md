@@ -1,6 +1,6 @@
-# font-match
+# fontvisor
 
-font-match tells you which fonts pair with a font you already use, how well two fonts pair, and
+fontvisor tells you which fonts pair with a font you already use, how well two fonts pair, and
 the license each font comes under. It decides by measuring the shapes of the letters, such as
 the x-height, the stroke weight and the shape of the `o`, never by font names or categories.
 
@@ -67,7 +67,7 @@ bun src/cli.ts compare Montserrat "JetBrains Mono"
 ```
 
 The `Shared` line names what the two fonts measure alike, and the next line names how the
-second font differs. When fonts of the second font's kind pair better with the first, up to 3
+second font differs. When fonts of the second font's kind pair better with the first, up to 3 (`--alternatives`)
 of them are listed below. A pair scores very close from 75%, a good pair from 55% and a loose
 pair from 35%.
 
@@ -128,7 +128,7 @@ This writes the browser module to `dist/browser.js` and the stored measurements 
 then suggest pairs for a font file the visitor picks:
 
 ```ts
-import { loadCatalogue, suggestPairs } from 'font-match'
+import { loadCatalogue, suggestPairs } from 'fontvisor'
 
 const input = document.querySelector('input[type=file]')
 input?.addEventListener('change', async () => {
@@ -159,9 +159,9 @@ bun src/cli.ts sync
 ```
 
 This takes a minute or two. To keep a separate database, for tests for example, point the
-`FONT_MATCH_DB` environment variable at another file.
+`FONTVISOR_DB` environment variable at another file.
 
-## Check a change to font-match
+## Check a change to fontvisor
 
 Run the type check, the linter and the tests:
 
