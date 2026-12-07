@@ -1,0 +1,120 @@
+import { Database } from 'bun:sqlite'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { json, run, type Comparison, type Suggestions } from '#support/cli'
+import { copyDatabase } from '#support/database'
+import { fixturePath } from '#support/paths'
+
+let db: string
+
+beforeAll(() => {
+  db = copyDatabase()
+})
+
+const compare = (a: string, b: string) => json<Comparison>(['compare', a, b], db)
+const suggest = (font: string, ...more: string[]) =>
+  json<Suggestions>(['suggest', font, ...more], db)
+
+describe('comparing two fonts', () => {
+  it('scores a sans higher with its family\'s mono than with an unrelated one', async () => {
+    const own = await compare('IBM Plex Sans', 'IBM Plex Mono')
+    const unrelated = await compare('IBM Plex Sans', 'Major Mono Display')
+    expect(own.match).toBeGreaterThan(80)
+    expect(own.match).toBeGreaterThan(unrelated.match)
+  })
+
+  it('offers up to 3 better fonts, each above the pair, none for a perfect one', async () => {
+    const loose = await compare('Montserrat', 'JetBrains Mono')
+    expect(loose.better.length).toBeGreaterThan(0)
+    expect(loose.better.length).toBeLessThanOrEqual(3)
+    for (const font of loose.better) expect(font.match).toBeGreaterThan(loose.match)
+
+    expect((await compare('Ubuntu', 'Ubuntu')).better).toEqual([])
+  })
+})
+
+describe('suggesting pairs for a font', () => {
+  it('offers 3 fonts of each other kind, best match first', async () => {
+    const forSans = await suggest('Montserrat')
+    const forMono = await suggest('JetBrains Mono')
+    expect(Object.keys(forSans.suggestions).toSorted()).toEqual(['mono', 'serif'])
+    expect(Object.keys(forMono.suggestions).toSorted()).toEqual(['sans', 'serif'])
+
+    for (const list of Object.values(forSans.suggestions)) {
+      const matches = list.map(font => font.match)
+      expect(matches).toHaveLength(3)
+      expect(matches).toEqual(matches.toSorted((a, b) => b - a))
+    }
+  })
+
+  it('offers --top fonts of each kind, from 1 to 50 and nothing else', async () => {
+    const seven = await suggest('Montserrat', '--top', '7')
+    for (const list of Object.values(seven.suggestions)) expect(list).toHaveLength(7)
+
+    for (const top of ['0', '51', '2.5']) {
+      const result = await run(['suggest', 'Montserrat', '--top', top], db)
+      expect(result.code).not.toBe(0)
+    }
+  })
+})
+
+describe('naming a font loosely', () => {
+  it('reads any letter case as the same font, without a question', async () => {
+    const result = await run(['suggest', 'jetbrains mono', '--json'], db)
+    expect(JSON.parse(result.stdout).font).toBe('JetBrains Mono')
+    expect(result.stderr).toBe('')
+  })
+
+  it('reads a misspelt or partial name as the closest font and asks about it', async () => {
+    const misspelt = await run(['suggest', 'Montserat', '--json'], db)
+    const partial = await run(['suggest', 'plex mono', '--json'], db)
+    expect(JSON.parse(misspelt.stdout).font).toBe('Montserrat')
+    expect(misspelt.stderr.trim()).toBe('Did you mean Montserrat?')
+    expect(partial.stderr.trim()).toBe('Did you mean IBM Plex Mono?')
+  })
+
+  it('fails in one line on a name like no font', async () => {
+    const result = await run(['suggest', 'xqzvwkjh'], db)
+    expect(result.code).not.toBe(0)
+    expect(result.stderr.trim()).toBe('error: No font named "xqzvwkjh"')
+  })
+})
+
+describe('naming a font by its files', () => {
+  it('reads a folder of faces as its regular face', async () => {
+    const folder = await compare(fixturePath('lato'), 'Montserrat')
+    const regular = await compare(fixturePath('lato/Lato-Regular.ttf'), 'Montserrat')
+    expect(regular.fonts[0].name).toBe('Lato')
+    expect(folder).toEqual(regular)
+  })
+
+  it('finds a font stored with add by its family name', async () => {
+    const own = copyDatabase()
+    const sqlite = new Database(own)
+    sqlite.run('DELETE FROM font WHERE name = ?', ['Gafata'])
+    sqlite.close()
+
+    await run(['add', fixturePath('Gafata-Regular.ttf')], own)
+    const dead = 'http://127.0.0.1:9'
+    const offline = { HTTPS_PROXY: dead, HTTP_PROXY: dead }
+    const result = await run(['suggest', 'gafata', '--json'], own, offline)
+    expect(JSON.parse(result.stdout).font).toBe('Gafata')
+  })
+})
+
+describe('the output', () => {
+  it('is one line of JSON with --json, or when CI is set', async () => {
+    const flagged = await run(['compare', 'Montserrat', 'JetBrains Mono', '--json'], db)
+    const inCi = await run(['compare', 'Montserrat', 'JetBrains Mono'], db, { CI: 'true' })
+    expect(flagged.stdout.trimEnd().split('\n')).toHaveLength(1)
+    expect(inCi.stdout).toBe(flagged.stdout)
+
+    const parsed: Comparison = JSON.parse(flagged.stdout)
+    expect(Number.isInteger(parsed.match)).toBe(true)
+    expect(parsed.fonts.map(font => font.license)).toEqual(['OFL', 'OFL'])
+  })
+
+  it('links font names to their specimen pages where the terminal can', async () => {
+    const result = await run(['suggest', 'Montserrat'], db, { FORCE_HYPERLINK: '1' })
+    expect(result.stdout).toContain('\u001B]8;;https://fonts.google.com/specimen/')
+  })
+})
