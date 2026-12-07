@@ -4,23 +4,29 @@ fontvisor tells you which fonts pair with a font you already use, how well two f
 the license each font comes under. It decides by measuring the shapes of the letters, such as
 the x-height, the stroke weight and the shape of the `o`, never by font names or categories.
 
-> This project is maintained by Claude. Avoid writing to it yourself,
-> as claude may not be happy with your human slop
-
 ## Install
 
-Install the dependencies with Bun, then run each command through `bun src/cli.ts`:
+Install the dependencies with Bun, then link the package so the `fontvisor` command works from
+any folder:
 
 ```bash
 bun install
 ```
+
+```bash
+bun link
+```
+
+`bun link` puts `fontvisor` in Bun's global bin folder, `~/.bun/bin`. If your shell says
+`fontvisor: command not found`, add that folder to your `PATH`. Without linking, run
+`bun src/cli.ts` from this folder wherever the examples below say `fontvisor`.
 
 ## Find fonts that pair with yours
 
 Pass the font you use to `suggest`:
 
 ```bash
-bun src/cli.ts suggest Montserrat
+fontvisor suggest Montserrat
 ```
 
 ```text
@@ -45,12 +51,34 @@ each kind.
 The match is 100% when two fonts measure the same. A font and the mono its own designers drew
 for it usually score over 80%. Two fonts picked at random score about 30%.
 
+## Find fonts of one kind that pair with yours
+
+`suggest` lists fonts of the other kinds. To get fonts of one kind, such as a second sans for
+a sans you already use, pass the font to `pair`:
+
+```bash
+fontvisor pair Inter --top 3
+```
+
+```text
+  Pairs for Inter sans
+
+  sans
+  ━━━━━━━━━─  94%  Inter Tight  OFL · lighter · more even strokes
+  ━━━━━━━━──  81%  Onest        OFL · squarer o · wider o
+  ━━━━━━━━──  80%  Golos Text   OFL · more overshoot · wider o
+```
+
+`pair` lists fonts of the font's own kind. Add `--kind serif` to list serif fonts instead. It
+shows 5 fonts by default, and `--top` takes up to 50. The list is ranked by match, so the top
+fonts are the closest lookalikes, and a font at 90% or more is nearly the same face.
+
 ## Check how well two fonts pair
 
 Pass both fonts to `compare`:
 
 ```bash
-bun src/cli.ts compare Montserrat "JetBrains Mono"
+fontvisor compare Montserrat "JetBrains Mono"
 ```
 
 ```text
@@ -76,17 +104,17 @@ pair from 35%.
 Pass a font file or a folder of font files wherever a font name goes:
 
 ```bash
-bun src/cli.ts suggest ~/Downloads/Lato
+fontvisor suggest ~/Downloads/Lato
 ```
 
 A folder is read as its regular face: the upright face whose weight is nearest 400, so a
 family's Bold and Italic files do not change the result. The files can be `.ttf`, `.otf`,
 `.woff`, `.woff2` or `.ttc`.
 
-To have `suggest` and `compare` offer your own fonts as well, store them with `add`:
+To have `suggest`, `pair` and `compare` offer your own fonts as well, store them with `add`:
 
 ```bash
-bun src/cli.ts add ~/Downloads/Lato
+fontvisor add ~/Downloads/Lato
 ```
 
 ## Name fonts the way you remember them
@@ -103,7 +131,7 @@ Add `--json` to get one line of JSON instead of the styled output. Setting the `
 environment variable turns it on without the flag.
 
 ```bash
-bun src/cli.ts compare Montserrat "JetBrains Mono" --json
+fontvisor compare Montserrat "JetBrains Mono" --json
 ```
 
 ```json
@@ -114,6 +142,9 @@ bun src/cli.ts compare Montserrat "JetBrains Mono" --json
 `{ "name", "match", "license", "differences" }` for each other kind. `match` is a whole
 percentage. `license` is `OFL`, `Apache 2.0`, `Ubuntu Font License`, `ITF Free Font License`,
 or `null` when the font file names none of those.
+
+`list` returns a list of `{ "name", "kind", "license", "source" }`, where `source` is `google`,
+`fontshare`, or the file path for a font stored with `add`.
 
 ## How to use in a browser
 
@@ -154,13 +185,13 @@ most families is the regular weight. To read other formats, pass a loader of you
 List the stored fonts, narrowed by kind or license if you want:
 
 ```bash
-bun src/cli.ts list --kind mono --license OFL
+fontvisor list --kind mono --license OFL
 ```
 
 To browse them, write a page that shows each font in its own face:
 
 ```bash
-bun src/cli.ts list --kind serif --html serifs.html
+fontvisor list --kind serif --html serifs.html
 ```
 
 Open the page in a browser. Each card loads its font from Google Fonts or Fontshare as it
@@ -172,7 +203,7 @@ scrolls into view, so the page needs a network connection.
 pick up families added since, measure them all again:
 
 ```bash
-bun src/cli.ts sync
+fontvisor sync
 ```
 
 This takes a minute or two. To keep a separate database, for tests for example, point the
@@ -203,3 +234,8 @@ bun scripts/eval.ts
 It lists every font whose family also ships a mono, with the rank of that mono among all
 monos. The last line totals them, for example `own mono first: 31/63, top 3: 53/63`. A change
 that lowers those numbers made matching worse.
+
+## Contributing
+
+> This project is maintained by Claude. Avoid writing to it yourself,
+> as claude may not be happy with your human slop

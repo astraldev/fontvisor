@@ -62,6 +62,40 @@ describe('suggesting pairs for a font', () => {
   })
 })
 
+describe('pairing a font with fonts of one kind', () => {
+  const pair = (font: string, ...more: string[]) =>
+    json<Pairs>(['pair', font, ...more], { db })
+
+  it('lists 5 fonts of its own kind, best match first, never the font itself', async () => {
+    const pairs = await pair('Montserrat')
+    expect(Object.keys(pairs.suggestions)).toEqual(['sans'])
+
+    const list = pairs.suggestions.sans ?? []
+    const matches = list.map(font => font.match)
+    expect(matches).toHaveLength(5)
+    expect(matches).toEqual(matches.toSorted((a, b) => b - a))
+    expect(list.map(font => font.name)).not.toContain('Montserrat')
+  })
+
+  it('lists another kind with --kind, and rejects a kind that does not exist', async () => {
+    const serifs = await pair('Montserrat', '--kind', 'serif', '--top', '2')
+    expect(Object.keys(serifs.suggestions)).toEqual(['serif'])
+    expect(serifs.suggestions.serif).toHaveLength(2)
+
+    const result = await run(['pair', 'Montserrat', '--kind', 'slab'], { db })
+    expect(result.code).not.toBe(0)
+    expect(result.stderr.trim()).toBe('error: --kind must be one of mono, sans, serif')
+  })
+
+  it('takes --top from 1 to 50 and nothing else', async () => {
+    for (const top of ['0', '51', '2.5']) {
+      const result = await run(['pair', 'Montserrat', '--top', top], { db })
+      expect(result.code).not.toBe(0)
+      expect(result.stderr.trim()).toBe('error: --top must be a whole number from 1 to 50')
+    }
+  })
+})
+
 describe('naming a font loosely', () => {
   it('reads any letter case as the same font, without a question', async () => {
     const result = await run(['suggest', 'jetbrains mono', '--json'], { db })
