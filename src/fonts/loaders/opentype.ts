@@ -1,8 +1,12 @@
 import { parse, type PathCommand } from 'opentype.js'
 import type { FontLoader, GlyphCommand, LoadedFont } from '~/types'
-import { isRecord } from '#utils/is-record'
+import * as v from 'valibot'
 
 const PLATFORMS = ['windows', 'macintosh']
+
+/** opentype.js 2.0's name records: platform, then record name, then language. */
+const LanguageNames = v.record(v.string(), v.string())
+const NameRecords = v.record(v.string(), v.record(v.string(), LanguageNames))
 
 /**
  * Reads TrueType, OpenType and WOFF files with the smaller opentype.js: the browser's loader.
@@ -24,17 +28,18 @@ export class OpentypeLoader implements FontLoader {
 
   /** An English name record, Windows records first: `getEnglishName` reads only Mac ones. */
   private static englishName(names: unknown, key: string): string | null {
+    const records = v.parse(NameRecords, names)
     for (const platform of PLATFORMS) {
-      const records = isRecord(names) ? names[platform] : undefined
-      const record = isRecord(records) ? records[key] : undefined
-      if (isRecord(record) && typeof record.en === 'string') return record.en
+      const english = records[platform]?.[key]?.en
+      if (english) return english
     }
     return null
   }
 
   load(bytes: Uint8Array): LoadedFont {
-    const copy = new Uint8Array(bytes)
-    const font = parse(copy.buffer)
+    // A buffer of its own, since `bytes` may be a view into a larger one.
+    const fontBuffer = new Uint8Array(bytes).buffer
+    const font = parse(fontBuffer)
     const name = (key: string) => OpentypeLoader.englishName(font.names, key)
     const familyName = name('fontFamily')
     const weight: unknown = font.tables.os2?.usWeightClass

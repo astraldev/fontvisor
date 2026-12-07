@@ -1,10 +1,10 @@
 import type { FeatureDefinition, Features, Gap } from '~/types'
-import { FEATURES } from './features'
+import { FEATURES } from '#measure/features'
 
-/** Set so a font and its own family's mono score over 80%, and a random pair about 30%. */
-const MATCH_SCALE = 13
-
-/** The gap between two fonts on each feature, summed into a match percentage. */
+/**
+ * The gap between two fonts on each feature, in tolerances, and a match percentage of
+ * e^-(average gap): 100% when they measure the same, 37% when one tolerance apart on average.
+ */
 export class Comparison {
   readonly gaps: Gap[]
   readonly percent: number
@@ -16,8 +16,8 @@ export class Comparison {
     }
     this.gaps = FEATURES.map(gapOf)
 
-    const distance = this.gaps.reduce((sum, gap) => sum + Math.abs(gap.gap), 0)
-    this.percent = 100 * Math.exp(-distance / MATCH_SCALE)
+    const total = this.gaps.reduce((sum, gap) => sum + Math.abs(gap.gap), 0)
+    this.percent = 100 * Math.exp(-total / this.gaps.length)
   }
 
   /** Compares the target with every candidate, best match first. */
@@ -40,5 +40,10 @@ export class Comparison {
     const apart = this.gaps.filter(gap => Math.abs(gap.gap) >= least)
     const largestFirst = apart.toSorted((a, b) => Math.abs(b.gap) - Math.abs(a.gap))
     return largestFirst.map(gap => (gap.gap < 0 ? gap.feature.more : gap.feature.less))
+  }
+
+  /** The `count` largest differences, whatever their size, worded as the second font looks. */
+  largestDifferences(count: number): string[] {
+    return this.differences(0).slice(0, count)
   }
 }

@@ -2,6 +2,9 @@ import type { Kind, LoadedFont, Measurement, Point, Span } from '~/types'
 import { GLYPHS } from './features'
 import { Outline } from './outline'
 
+/** Every kind a font is measured as, in the order suggestions list them. */
+export const KINDS: Kind[] = ['mono', 'sans', 'serif']
+
 /** Where measuring probes each glyph, and the thresholds it reads the probes by. */
 const PROBE = {
   /** Rays cast from the centre of "o" to read its stress. */

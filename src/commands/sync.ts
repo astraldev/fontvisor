@@ -2,10 +2,11 @@ import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
 import type { FontProvider, ProviderFamily } from '~/types'
 import { licenseOf } from '#fonts/license'
-import { measure } from '#fonts/measure'
+import { measure } from '#measure/measure'
 import { FontkitLoader } from '#fonts/loaders/fontkit'
 import { PROVIDERS } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
+import { output, notice } from '#utils/logger'
 
 const CONCURRENCY = 8
 
@@ -22,7 +23,7 @@ async function store(db: FontDatabase, provider: FontProvider, family: ProviderF
   }
   catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
-    console.error(styleText('dim', `skipped ${family.name}: ${reason}`))
+    notice.log(styleText('dim', `skipped ${family.name}: ${reason}`))
   }
 }
 
@@ -49,7 +50,7 @@ export default defineCommand({
         }
       }
       await Promise.all(Array.from({ length: CONCURRENCY }, worker))
-      console.log(`measured ${total} families from ${provider.id}`)
+      output.log(`measured ${total} families from ${provider.id}`)
     }
   },
 })

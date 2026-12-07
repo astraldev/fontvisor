@@ -1,7 +1,7 @@
 import { resolve } from 'node:path'
 import { Database, type Statement } from 'bun:sqlite'
 import type { FontRow, Measurement } from '~/types'
-import { FEATURES } from '#fonts/features'
+import { FEATURES } from '#measure/features'
 
 type FontEntry = {
   name: string
@@ -12,7 +12,7 @@ type FontEntry = {
 }
 
 const SHIPPED_PATH = resolve(import.meta.dirname, '../../data/fonts.db')
-const DEFAULT_PATH = process.env.FONT_MATCH_DB ?? SHIPPED_PATH
+const DEFAULT_PATH = process.env.FONTVISOR_DB ?? SHIPPED_PATH
 const COLUMNS = FEATURES.map(feature => feature.key)
 
 /** Measured fonts: one row per family, one column per feature. */

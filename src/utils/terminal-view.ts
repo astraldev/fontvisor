@@ -66,8 +66,8 @@ export class TerminalView {
   /** The name padded to the column `width`, linked to `url` in terminals that follow links. */
   name(name: string, column: { width: number, url?: string }): string {
     const padding = ' '.repeat(Math.max(0, column.width - stringWidth(name)))
-    const shown = column.url ? terminalLink(name, column.url, { fallback: false }) : name
-    return shown + padding
+    const linked = column.url ? terminalLink(name, column.url, { fallback: false }) : name
+    return linked + padding
   }
 
   /** `heading  item · item · item`, wrapped to the terminal with the items' column kept. */

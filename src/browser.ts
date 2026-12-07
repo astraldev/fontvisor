@@ -1,9 +1,9 @@
 import type { FontLoader, FontRow } from '~/types'
 import { fromCatalogue } from '#fonts/catalogue'
 import { licenseOf } from '#fonts/license'
-import { measure } from '#fonts/measure'
+import { measure } from '#measure/measure'
 import { OpentypeLoader } from '#fonts/loaders/opentype'
-import { pairsFor } from '#fonts/pairs'
+import { pairsFor } from '#match/pairs'
 
 export { OpentypeLoader }
 export type { FontLoader, FontRow, LoadedFont, LoadedGlyph, Pair, Pairs } from '~/types'
@@ -18,7 +18,7 @@ export async function loadCatalogue(url = new URL('./fonts.json', import.meta.ur
 }
 
 type SuggestOptions = {
-  /** How many fonts of each kind. @default 3 */
+  /** How many fonts of each kind. @default PAIR_DEFAULTS.top */
   top?: number
   /** The parser that reads `bytes`, to swap in another. @default new OpentypeLoader() */
   loader?: FontLoader
@@ -30,10 +30,9 @@ export function suggestPairs(
   catalogue: FontRow[],
   options: SuggestOptions = {},
 ) {
-  const top = options.top ?? 3
   const loader = options.loader ?? new OpentypeLoader()
   const font = loader.load(bytes)
   const name = font.familyName ?? 'Your font'
   const target = { name, license: licenseOf(font), ...measure(font) }
-  return pairsFor(target, catalogue, { top })
+  return pairsFor(target, catalogue, { top: options.top })
 }

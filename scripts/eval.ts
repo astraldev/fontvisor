@@ -1,7 +1,8 @@
 import type { FontRow, ProviderFamily } from '~/types'
-import { Comparison } from '#fonts/comparison'
+import { Comparison } from '#match/comparison'
 import { PROVIDERS } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
+import { output } from '#utils/logger'
 
 // Ranks each face's own-family mono among all monos.
 const families = new Map<string, ProviderFamily>()
@@ -35,10 +36,10 @@ for (const face of rows.filter(row => row.kind !== 'mono')) {
   const place = Math.min(...own.map(name => order.indexOf(name) + 1))
   places.push(place)
   const columns = [String(place).padStart(3), face.name.padEnd(28), face.kind.padEnd(5)]
-  console.log(`${columns.join('  ')} → ${own.join(' / ')}`)
+  output.log(`${columns.join('  ')} → ${own.join(' / ')}`)
 }
 
 const within = (n: number) => `${places.filter(place => place <= n).length}/${places.length}`
 const reciprocal = places.reduce((sum, place) => sum + 1 / place, 0) / places.length
 const ranks = `own mono first: ${within(1)}, top 3: ${within(3)}, top 5: ${within(5)}`
-console.log(`\n${ranks}, MRR ${reciprocal.toFixed(2)}, of ${monos.length} monos`)
+output.log(`\n${ranks}, MRR ${reciprocal.toFixed(2)}, of ${monos.length} monos`)

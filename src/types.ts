@@ -41,12 +41,26 @@ export type Pair = {
 }
 export type Pairs = { font: string, kind: Kind, suggestions: Partial<Record<Kind, Pair[]>> }
 
-/** What `compare --json` prints: the two fonts, their match, and fonts that pair better. */
+/** What `compare --json` prints: the two fonts, their match, and better alternatives. */
 export type ComparisonReport = {
   fonts: { name: string, license: string | null }[]
   match: number
+  /** The features the two fonts measure alike. */
+  shared: string[]
+  /** How the second font looks different, largest difference first. */
   unlike: string[]
-  better: Omit<Pair, 'differences'>[]
+  /** Fonts of the second font's kind that pair better with the first, best first. */
+  alternatives: Omit<Pair, 'differences'>[]
+}
+
+/** How a comparison is reported. Every field has a default in `REPORT_DEFAULTS`. */
+export type ReportOptions = {
+  /** In tolerances: a gap at least this wide is named as a difference. */
+  notableGap: number
+  /** In tolerances: a gap under this counts as shared. */
+  sharedGap: number
+  /** How many alternatives to the second font to offer. */
+  alternatives: number
 }
 export type Target = {
   name: string

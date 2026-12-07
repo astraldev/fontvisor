@@ -5,7 +5,7 @@ import type { FontDatabase } from '#store/font-database'
 import { PROVIDERS } from '#providers/registry'
 import { UserError } from '#utils/user-error'
 import { licenseOf } from './license'
-import { measure } from './measure'
+import { measure } from '#measure/measure'
 import { openPath } from './files'
 import { FontkitLoader } from '#fonts/loaders/fontkit'
 
@@ -27,7 +27,7 @@ function closestRow(rows: FontRow[], input: string): FontRow | undefined {
 }
 
 /** The font that a path, or a loosely typed name, refers to. */
-export async function resolve(input: string, db: FontDatabase): Promise<Target> {
+export async function findFont(input: string, db: FontDatabase): Promise<Target> {
   const local = await openPath(input)
   if (local) {
     const name = local.familyName ?? basename(input)

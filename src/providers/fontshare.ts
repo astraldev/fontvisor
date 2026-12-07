@@ -1,45 +1,38 @@
+import * as v from 'valibot'
 import type { FontProvider, ProviderFamily } from '~/types'
-import { isRecord } from '#utils/is-record'
 
 const FONTS_URL = 'https://api.fontshare.com/v2/fonts'
 const CSS_URL = 'https://api.fontshare.com/v2/css'
 const TEXT_CATEGORY = /\b(?:Sans|Serif|Slab)\b/
 
-const SHAPE_CHANGED = 'Fontshare font list changed shape'
-
-function designerName(designer: unknown): string {
-  if (!isRecord(designer) || typeof designer.name !== 'string') throw new Error(SHAPE_CHANGED)
-  return designer.name
-}
-
-function designerNames(designers: unknown): string[] {
-  if (!Array.isArray(designers)) throw new Error(SHAPE_CHANGED)
-  return designers.map(designerName)
-}
-
-/** Null for a family that is not a text face. Throws when an entry changed shape. */
-function toFamily(entry: unknown): ProviderFamily | null {
-  if (!isRecord(entry)) throw new Error(SHAPE_CHANGED)
-
-  const { name, category, designers, script } = entry
-  if (typeof name !== 'string' || typeof category !== 'string') throw new Error(SHAPE_CHANGED)
-  const names = designerNames(designers)
-  if (!TEXT_CATEGORY.test(category)) return null
-
-  return { name, category, designers: names, latin: script === 'latin' }
-}
+/** The fields this reads from Fontshare's font list. */
+const FontList = v.object({
+  fonts: v.array(v.object({
+    name: v.string(),
+    /** One or more categories, such as `Sans, Display`. */
+    category: v.string(),
+    script: v.string(),
+    designers: v.array(v.object({ name: v.string() })),
+  })),
+})
 
 export class Fontshare implements FontProvider {
   readonly id = 'fontshare'
 
   async families(): Promise<ProviderFamily[]> {
-    const body: unknown = await (await fetch(FONTS_URL)).json()
-    if (!isRecord(body) || !Array.isArray(body.fonts)) {
-      throw new Error(SHAPE_CHANGED)
+    const fontList = v.safeParse(FontList, await (await fetch(FONTS_URL)).json())
+    if (!fontList.success) {
+      throw new Error(`Fontshare font list changed shape: ${v.summarize(fontList.issues)}`)
     }
 
-    const entries: unknown[] = body.fonts
-    return entries.map(toFamily).filter(family => family !== null)
+    return fontList.output.fonts
+      .filter(font => TEXT_CATEGORY.test(font.category))
+      .map(font => ({
+        name: font.name,
+        category: font.category,
+        designers: font.designers.map(designer => designer.name),
+        latin: font.script === 'latin',
+      }))
   }
 
   async download(name: string): Promise<Uint8Array> {

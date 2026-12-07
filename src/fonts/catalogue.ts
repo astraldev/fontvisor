@@ -1,55 +1,58 @@
-import type { Features, FontRow, Kind } from '~/types'
-import { isRecord } from '#utils/is-record'
-import { FEATURES } from './features'
-import { KINDS } from './pairs'
+import * as v from 'valibot'
+import type { Features, FontRow } from '~/types'
+import { FEATURES } from '#measure/features'
+import { KINDS } from '#measure/measure'
 
 /** Significant digits kept per value: matching never reads finer than a tolerance. */
 const DIGITS = 4
-const SHAPE_CHANGED = 'The font catalogue changed shape'
-const COLUMNS = ['name', 'kind', 'license', 'source', 'category', ...FEATURES.map(f => f.key)]
+const DETAILS = ['name', 'kind', 'license', 'source', 'category']
+const COLUMNS = [...DETAILS, ...FEATURES.map(feature => feature.key)]
 
-type Catalogue = { columns: string[], fonts: (string | number | null)[][] }
+/** The catalogue file: column names once, then one array of values per font. */
+const CatalogueFile = v.object({
+  columns: v.array(v.string()),
+  fonts: v.array(v.array(v.nullable(v.union([v.string(), v.number()])))),
+})
 
-function isKind(value: unknown): value is Kind {
-  return KINDS.some(kind => kind === value)
-}
+const Details = v.object({
+  name: v.string(),
+  kind: v.picklist(KINDS),
+  license: v.nullable(v.string()),
+  source: v.string(),
+  category: v.nullable(v.string()),
+})
 
-function isTextOrNull(value: unknown): value is string | null {
-  return typeof value === 'string' || value === null
-}
+type CatalogueFile = v.InferOutput<typeof CatalogueFile>
 
 function hasEveryFeature(values: Record<string, number>): values is Features {
   return FEATURES.every(feature => typeof values[feature.key] === 'number')
 }
 
-function toRow(font: unknown, columns: unknown[]): FontRow {
-  if (!Array.isArray(font)) throw new Error(SHAPE_CHANGED)
+function shapeChanged(issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]): Error {
+  return new Error(`The font catalogue changed shape: ${v.summarize(issues)}`)
+}
 
-  const fields: unknown[] = font
-  const read = (column: string) => fields[columns.indexOf(column)]
+/** One font's values, read by the file's column names. */
+function toRow(values: CatalogueFile['fonts'][number], columns: string[]): FontRow {
+  const byColumn = Object.fromEntries(columns.map((column, i) => [column, values[i]]))
+  const details = v.safeParse(Details, byColumn)
+  if (!details.success) throw shapeChanged(details.issues)
+
   const features: Record<string, number> = {}
   for (const feature of FEATURES) {
-    const value = read(feature.key)
+    const value = byColumn[feature.key]
     if (typeof value === 'number') {
       features[feature.key] = value
     }
   }
-
-  const name = read('name')
-  const kind = read('kind')
-  const license = read('license')
-  const source = read('source')
-  const category = read('category')
-  const text = typeof name === 'string' && typeof source === 'string'
-  const optional = isTextOrNull(license) && isTextOrNull(category)
-  if (!text || !optional || !isKind(kind) || !hasEveryFeature(features)) {
-    throw new Error(SHAPE_CHANGED)
+  if (!hasEveryFeature(features)) {
+    throw new Error('The font catalogue changed shape: a feature column is missing')
   }
-  return { name, kind, license, source, category, ...features }
+  return { ...details.output, ...features }
 }
 
-/** The rows as the compact catalogue file: column names once, then one array per font. */
-export function toCatalogue(rows: FontRow[]): Catalogue {
+/** The rows as the compact catalogue file. */
+export function toCatalogue(rows: FontRow[]): CatalogueFile {
   const fonts = rows.map((row) => {
     const values = FEATURES.map(feature => Number(row[feature.key].toPrecision(DIGITS)))
     return [row.name, row.kind, row.license, row.source, row.category, ...values]
@@ -59,10 +62,8 @@ export function toCatalogue(rows: FontRow[]): Catalogue {
 
 /** The rows of a catalogue file, read by its column names. Throws when its shape changed. */
 export function fromCatalogue(body: unknown): FontRow[] {
-  if (!isRecord(body) || !Array.isArray(body.columns) || !Array.isArray(body.fonts)) {
-    throw new Error(SHAPE_CHANGED)
-  }
-  const columns: unknown[] = body.columns
-  const fonts: unknown[] = body.fonts
-  return fonts.map(font => toRow(font, columns))
+  const file = v.safeParse(CatalogueFile, body)
+  if (!file.success) throw shapeChanged(file.issues)
+
+  return file.output.fonts.map(values => toRow(values, file.output.columns))
 }

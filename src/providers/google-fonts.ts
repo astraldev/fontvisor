@@ -1,48 +1,46 @@
+import * as v from 'valibot'
 import type { FontProvider, ProviderFamily } from '~/types'
-import { GLYPHS } from '#fonts/features'
-import { isRecord } from '#utils/is-record'
+import { GLYPHS } from '#measure/features'
 
 const METADATA_URL = 'https://fonts.google.com/metadata/fonts'
 const CSS_URL = 'https://fonts.googleapis.com/css2'
 const TEXT_CATEGORIES = ['Sans Serif', 'Serif', 'Monospace']
 
-const SHAPE_CHANGED = 'Google Fonts metadata changed shape'
-
-/** Null for a family that is not a text face. Throws when an entry changed shape. */
-function toFamily(entry: unknown): ProviderFamily | null {
-  if (!isRecord(entry)) throw new Error(SHAPE_CHANGED)
-
-  const { family, category, designers, primaryScript } = entry
-  const named = typeof family === 'string' && typeof category === 'string'
-  if (!named) throw new Error(SHAPE_CHANGED)
-  if (!Array.isArray(designers)) throw new Error(SHAPE_CHANGED)
-
-  const listed: unknown[] = designers
-  const names = listed.filter(name => typeof name === 'string')
-  if (names.length !== listed.length) throw new Error(SHAPE_CHANGED)
-  if (!TEXT_CATEGORIES.includes(category)) return null
-
-  return { name: family, category, designers: names, latin: !primaryScript }
-}
+/** The fields this reads from Google's font metadata. */
+const Metadata = v.object({
+  familyMetadataList: v.array(v.object({
+    family: v.string(),
+    category: v.string(),
+    designers: v.array(v.string()),
+    /** Empty for a Latin family, a script code such as `Arab` for any other. */
+    primaryScript: v.optional(v.string(), ''),
+  })),
+})
 
 export class GoogleFonts implements FontProvider {
   readonly id = 'google'
 
   async families(): Promise<ProviderFamily[]> {
-    const body: unknown = await (await fetch(METADATA_URL)).json()
-    if (!isRecord(body) || !Array.isArray(body.familyMetadataList)) {
-      throw new Error(SHAPE_CHANGED)
+    const metadata = v.safeParse(Metadata, await (await fetch(METADATA_URL)).json())
+    if (!metadata.success) {
+      throw new Error(`Google Fonts metadata changed shape: ${v.summarize(metadata.issues)}`)
     }
 
-    const entries: unknown[] = body.familyMetadataList
-    return entries.map(toFamily).filter(family => family !== null)
+    return metadata.output.familyMetadataList
+      .filter(family => TEXT_CATEGORIES.includes(family.category))
+      .map(family => ({
+        name: family.family,
+        category: family.category,
+        designers: family.designers,
+        latin: !family.primaryScript,
+      }))
   }
 
   /** Cut down to the glyphs `measure` reads, so even a CJK family downloads in kilobytes. */
   async download(name: string): Promise<Uint8Array> {
     const query = new URLSearchParams({ family: `${name}:wght@400`, text: GLYPHS })
     // A non-browser User-Agent makes the CSS API answer with TrueType files.
-    const css = await fetch(`${CSS_URL}?${query}`, { headers: { 'User-Agent': 'font-match' } })
+    const css = await fetch(`${CSS_URL}?${query}`, { headers: { 'User-Agent': 'fontvisor' } })
     if (!css.ok) throw new Error(`Google Fonts has no family "${name}"`)
 
     const url = /url\((https:[^)]+)\)/.exec(await css.text())?.[1]

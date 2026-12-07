@@ -11,6 +11,7 @@ export default defineConfig(
   {
     rules: {
       '@stylistic/max-len': ['error', { code: 95, ignoreUrls: true }],
+      'no-console': 'error',
     },
   },
 )

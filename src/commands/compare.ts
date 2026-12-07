@@ -1,18 +1,15 @@
 import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
-import type { ComparisonReport } from '~/types'
-import { Comparison } from '#fonts/comparison'
-import { resolve } from '#fonts/resolve'
+import { findFont } from '#fonts/find-font'
+import { compareFonts, REPORT_DEFAULTS } from '#match/report'
 import { providerFor } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
 import { TerminalView } from '#utils/terminal-view'
+import { UserError } from '#utils/user-error'
 import { json } from './args'
+import { output, notice } from '#utils/logger'
 
-/** In tolerances: a gap at least this wide is named as a difference. */
-const NOTABLE_GAP = 1.5
-/** In tolerances: a gap under this counts as shared. */
-const SHARED_GAP = 0.5
-const BETTER_COUNT = 3
+const MAX_ALTERNATIVES = 50
 
 export default defineCommand({
   meta: {
@@ -30,73 +27,71 @@ export default defineCommand({
       required: true,
       description: 'A font name, a font file or a folder of them',
     },
+    alternatives: {
+      type: 'string',
+      default: String(REPORT_DEFAULTS.alternatives),
+      description: `How many fonts that pair better to offer, from 0 to ${MAX_ALTERNATIVES}`,
+    },
     json,
   },
   async run(context) {
     const args = context.args
+    const alternatives = Number(args.alternatives)
+    const inRange = alternatives >= 0 && alternatives <= MAX_ALTERNATIVES
+    if (!Number.isInteger(alternatives) || !inRange) {
+      const range = `from 0 to ${MAX_ALTERNATIVES}`
+      throw new UserError(`--alternatives must be a whole number ${range}`)
+    }
+
     const db = new FontDatabase()
-    const a = await resolve(args.first, db)
-    const b = await resolve(args.second, db)
-    const comparison = new Comparison(a.features, b.features)
-    const unlike = comparison.differences(NOTABLE_GAP)
-    const shared = comparison.shared(SHARED_GAP)
-
-    const others = db.all().filter(row => row.name !== a.name && row.name !== b.name)
-    const better = Comparison.rank(a.features, others.filter(row => row.kind === b.kind))
-      .filter(match => match.comparison.percent > comparison.percent)
-      .slice(0, BETTER_COUNT)
-
+    const catalogue = db.all()
+    const a = await findFont(args.first, db)
+    const b = await findFont(args.second, db)
+    const report = compareFonts(a, b, catalogue, { alternatives })
     const guesses = [a, b].filter(font => font.guessed).map(font => font.name)
+
     if (args.json) {
       for (const name of guesses) {
-        console.error(`Did you mean ${name}?`)
+        notice.log(`Did you mean ${name}?`)
       }
-      const fonts = [a, b].map(font => ({ name: font.name, license: font.license }))
-      const betterShown = better.map(match => ({
-        name: match.candidate.name,
-        match: Math.round(match.comparison.percent),
-        license: match.candidate.license,
-      }))
-      const match = Math.round(comparison.percent)
-      const report: ComparisonReport = { fonts, match, unlike, better: betterShown }
-      console.log(JSON.stringify(report))
+      output.log(JSON.stringify(report))
       return
     }
 
     const view = new TerminalView()
     for (const name of guesses) {
-      console.error(view.guess(name))
+      notice.log(view.guess(name))
     }
-    const licenses = [a, b].map(font => view.license(font.license)).join(' / ')
+    const licenses = report.fonts.map(font => view.license(font.license)).join(' / ')
     const unlikeLabel = `${b.name} has`
     const labelWidth = view.width(['Shared', unlikeLabel])
 
-    console.log(`\n${view.heading(`${a.name} × ${b.name}`, licenses)}`)
-    console.log(view.row(view.meter(comparison.percent), view.verdict(comparison.percent)))
-    console.log()
-    if (shared.length) {
-      console.log(view.list(shared, { text: 'Shared', width: labelWidth }))
+    output.log(`\n${view.heading(`${a.name} × ${b.name}`, licenses)}`)
+    output.log(view.row(view.meter(report.match), view.verdict(report.match)))
+    output.log('')
+    if (report.shared.length) {
+      output.log(view.list(report.shared, { text: 'Shared', width: labelWidth }))
     }
-    if (unlike.length) {
-      console.log(view.list(unlike, { text: unlikeLabel, width: labelWidth }))
+    if (report.unlike.length) {
+      output.log(view.list(report.unlike, { text: unlikeLabel, width: labelWidth }))
     }
-    console.log()
+    output.log('')
 
-    if (!better.length) {
-      console.log(view.row(styleText('dim', `No ${b.kind} font pairs better with ${a.name}.`)))
-      console.log()
+    if (!report.alternatives.length) {
+      output.log(view.row(styleText('dim', `No ${b.kind} font pairs better with ${a.name}.`)))
+      output.log('')
       return
     }
 
-    console.log(view.heading(`Better ${b.kind} fonts for ${a.name}`))
-    const width = view.width(better.map(match => match.candidate.name))
-    for (const match of better) {
-      const font = match.candidate
-      const url = providerFor(font.source)?.specimen(font.name)
+    const sources = new Map(catalogue.map(row => [row.name, row.source]))
+    const width = view.width(report.alternatives.map(font => font.name))
+    output.log(view.heading(`Better ${b.kind} fonts for ${a.name}`))
+    for (const font of report.alternatives) {
+      const url = providerFor(sources.get(font.name) ?? '')?.specimen(font.name)
       const license = styleText('dim', view.license(font.license))
       const name = view.name(font.name, { width, url })
-      console.log(view.row(view.meter(match.comparison.percent), name, license))
+      output.log(view.row(view.meter(font.match), name, license))
     }
-    console.log()
+    output.log('')
   },
 })

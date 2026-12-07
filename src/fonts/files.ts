@@ -3,12 +3,11 @@ import { UserError } from '#utils/user-error'
 import { FontkitLoader, REGULAR_WEIGHT } from '#fonts/loaders/fontkit'
 
 const FONT_FILES = new Bun.Glob('**/*.{ttf,otf,woff,woff2,ttc}')
-/** Puts every italic behind every upright when picking a family's regular face. */
-const ITALIC_PENALTY = 1000
-
-/** How far a face is from the regular style: its distance from weight 400, italics last. */
-function distanceFromRegular(face: LoadedFont): number {
-  return Math.abs(face.weight - REGULAR_WEIGHT) + (face.italic ? ITALIC_PENALTY : 0)
+/** Sorts a family's faces toward its regular one: uprights first, then nearest weight 400. */
+function closerToRegular(a: LoadedFont, b: LoadedFont): number {
+  const slant = Number(a.italic) - Number(b.italic)
+  if (slant !== 0) return slant
+  return Math.abs(a.weight - REGULAR_WEIGHT) - Math.abs(b.weight - REGULAR_WEIGHT)
 }
 
 async function openFile(path: string): Promise<LoadedFont> {
@@ -34,7 +33,5 @@ export async function openPath(path: string): Promise<LoadedFont | null> {
     return null
   }
   const faces = await Promise.all(names.map(openFile))
-  const byDistance = (a: LoadedFont, b: LoadedFont) =>
-    distanceFromRegular(a) - distanceFromRegular(b)
-  return faces.toSorted(byDistance)[0] ?? null
+  return faces.toSorted(closerToRegular)[0] ?? null
 }

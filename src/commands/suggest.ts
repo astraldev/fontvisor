@@ -1,12 +1,13 @@
 import { styleText } from 'node:util'
 import { defineCommand } from 'citty'
-import { pairsFor } from '#fonts/pairs'
-import { resolve } from '#fonts/resolve'
+import { PAIR_DEFAULTS, pairsFor } from '#match/pairs'
+import { findFont } from '#fonts/find-font'
 import { providerFor } from '#providers/registry'
 import { FontDatabase } from '#store/font-database'
 import { TerminalView } from '#utils/terminal-view'
 import { UserError } from '#utils/user-error'
 import { json } from './args'
+import { output, notice } from '#utils/logger'
 
 const MAX_TOP = 50
 
@@ -23,7 +24,7 @@ export default defineCommand({
     },
     top: {
       type: 'string',
-      default: '3',
+      default: String(PAIR_DEFAULTS.top),
       description: `How many fonts of each kind, at most ${MAX_TOP}`,
     },
     json,
@@ -37,35 +38,35 @@ export default defineCommand({
 
     const db = new FontDatabase()
     const catalogue = db.all()
-    const target = await resolve(args.font, db)
+    const target = await findFont(args.font, db)
     const pairs = pairsFor(target, catalogue, { top })
 
     if (args.json) {
       if (target.guessed) {
-        console.error(`Did you mean ${target.name}?`)
+        notice.log(`Did you mean ${target.name}?`)
       }
-      console.log(JSON.stringify(pairs))
+      output.log(JSON.stringify(pairs))
       return
     }
 
     const sources = new Map(catalogue.map(row => [row.name, row.source]))
     const view = new TerminalView()
     if (target.guessed) {
-      console.error(view.guess(target.name))
+      notice.log(view.guess(target.name))
     }
     const groups = Object.entries(pairs.suggestions)
     const width = view.width(groups.flatMap(group => group[1].map(font => font.name)))
-    console.log(`\n${view.heading(`Pairs for ${pairs.font}`, pairs.kind)}`)
+    output.log(`\n${view.heading(`Pairs for ${pairs.font}`, pairs.kind)}`)
 
     for (const [kind, fonts] of groups) {
-      console.log(`\n${view.heading(kind)}`)
+      output.log(`\n${view.heading(kind)}`)
       for (const font of fonts) {
         const specimen = providerFor(sources.get(font.name) ?? '')?.specimen(font.name)
         const notes = [view.license(font.license), ...font.differences].join(' · ')
         const name = view.name(font.name, { width, url: specimen })
-        console.log(view.row(view.meter(font.match), name, styleText('dim', notes)))
+        output.log(view.row(view.meter(font.match), name, styleText('dim', notes)))
       }
     }
-    console.log()
+    output.log('')
   },
 })
