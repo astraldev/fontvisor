@@ -3,6 +3,9 @@
 Pair fonts by measuring their letterforms. Give it any font and it suggests the closest sans, serif and mono
 fonts of the other kinds.
 
+> This project is maintained by Claude. Avoid writing to it yourself,
+> as claude may not be happy with your human slop
+
 ```bash
 bun install
 bun src/cli.ts suggest Montserrat
