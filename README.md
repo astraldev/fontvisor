@@ -17,9 +17,9 @@ bun install
 bun link
 ```
 
-`bun link` puts `fontvisor` in Bun's global bin folder, `~/.bun/bin`. If your shell says
-`fontvisor: command not found`, add that folder to your `PATH`. Without linking, run
-`bun src/cli.ts` from this folder wherever the examples below say `fontvisor`.
+`bun link` puts `fontvisor` in Bun's global bin folder, `~/.bun/bin`. When the shell reports
+`fontvisor: command not found`, add that folder to your `PATH`. To skip linking, run
+`bun src/cli.ts` from the repository folder in place of `fontvisor` in any example.
 
 ## Find fonts that pair with yours
 
@@ -43,7 +43,7 @@ fontvisor suggest Montserrat
   ━━━━━─────  52%  Epunda Slab                 OFL · narrower o · heavier
 ```
 
-A sans font gets the 3 closest mono and serif fonts, a mono gets sans and serif fonts, and a
+A sans font gets the three closest mono and serif fonts, a mono gets sans and serif fonts, and a
 serif gets mono and sans fonts. Each line gives the match, the license, and the two biggest
 ways the suggested font looks different from yours. Add `--top 10` to see up to 50 fonts of
 each kind.
@@ -53,8 +53,8 @@ for it usually score over 80%. Two fonts picked at random score about 30%.
 
 ## Find fonts of one kind that pair with yours
 
-`suggest` lists fonts of the other kinds. To get fonts of one kind, such as a second sans for
-a sans you already use, pass the font to `pair`:
+`suggest` lists fonts of the kinds your font is not, so mono and serif fonts for a sans. To get
+fonts of one kind, such as a second sans for a sans you already use, pass the font to `pair`:
 
 ```bash
 fontvisor pair Inter --top 3
@@ -70,8 +70,8 @@ fontvisor pair Inter --top 3
 ```
 
 `pair` lists fonts of the font's own kind. Add `--kind serif` to list serif fonts instead. It
-shows 5 fonts by default, and `--top` takes up to 50. The list is ranked by match, so the top
-fonts are the closest lookalikes, and a font at 90% or more is nearly the same face.
+lists five fonts by default, and `--top` sets how many, from 1 to 50. The list is ranked by
+match, so the first fonts look most like yours instead of contrasting with it.
 
 ## Check how well two fonts pair
 
@@ -95,8 +95,9 @@ fontvisor compare Montserrat "JetBrains Mono"
 ```
 
 The `Shared` line names what the two fonts measure alike, and the next line names how the
-second font differs. When fonts of the second font's kind pair better with the first, up to 3 (`--alternatives`)
-of them are listed below. A pair scores very close from 75%, a good pair from 55% and a loose
+second font differs. When fonts of the second font's kind pair better with the first font, up
+to three of them are listed under `Better <kind> fonts for <first font>`. `--alternatives` sets
+that number. A pair scores very close from 75%, a good pair from 55% and a loose
 pair from 35%.
 
 ## Use a font from your computer
@@ -120,7 +121,7 @@ fontvisor add ~/Downloads/Lato
 ## Name fonts the way you remember them
 
 A font name works in any letter case, misspelt, or shortened to part of the name. The tool
-shows the results for the font it thinks you meant and asks about it above them, so
+shows the results for the font it thinks you meant and asks about it first, so
 `suggest "plex mono"` prints `Did you mean IBM Plex Mono?` and the results for IBM Plex Mono. A
 Google Fonts or Fontshare family that is not stored yet is downloaded and measured the first
 time you name it, which needs a network connection.
