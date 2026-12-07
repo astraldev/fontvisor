@@ -27,14 +27,14 @@ bun src/cli.ts suggest Montserrat
   Pairs for Montserrat sans
 
   mono
-  ██████░░░░  60%  Atkinson Hyperlegible Mono  OFL · more overshoot · heavier
-  ██████░░░░  59%  Red Hat Mono                OFL · shorter x-height · more overshoot
-  ██████░░░░  58%  Inconsolata                 OFL · more overshoot · narrower o
+  ━━━━━━────  60%  Atkinson Hyperlegible Mono  OFL · more overshoot · heavier
+  ━━━━━━────  59%  Red Hat Mono                OFL · shorter x-height · more overshoot
+  ━━━━━━────  58%  Inconsolata                 OFL · more overshoot · narrower o
 
   serif
-  ██████░░░░  60%  Hepta Slab                  OFL · shorter x-height · more overshoot
-  █████░░░░░  52%  Roboto Serif                OFL · more contrast · heavier
-  █████░░░░░  52%  Epunda Slab                 OFL · narrower o · heavier
+  ━━━━━━────  60%  Hepta Slab                  OFL · shorter x-height · more overshoot
+  ━━━━━─────  52%  Roboto Serif                OFL · more contrast · heavier
+  ━━━━━─────  52%  Epunda Slab                 OFL · narrower o · heavier
 ```
 
 A sans font gets the 3 closest mono and serif fonts, a mono gets sans and serif fonts, and a
@@ -55,15 +55,15 @@ bun src/cli.ts compare Montserrat "JetBrains Mono"
 
 ```text
   Montserrat × JetBrains Mono OFL / OFL
-  ████░░░░░░  36%  loose pair
+  ━━━━──────  36%  loose pair
 
   Shared              x-height · contrast · stress · e opening · a shape · g shape
   JetBrains Mono has  squarer o · narrower o · shorter ascenders
 
   Better mono fonts for Montserrat
-  ██████░░░░  60%  Atkinson Hyperlegible Mono  OFL
-  ██████░░░░  59%  Red Hat Mono                OFL
-  ██████░░░░  58%  Inconsolata                 OFL
+  ━━━━━━────  60%  Atkinson Hyperlegible Mono  OFL
+  ━━━━━━────  59%  Red Hat Mono                OFL
+  ━━━━━━────  58%  Inconsolata                 OFL
 ```
 
 The `Shared` line names what the two fonts measure alike, and the next line names how the
@@ -111,9 +111,43 @@ bun src/cli.ts compare Montserrat "JetBrains Mono" --json
 ```
 
 `suggest` returns `{ "font", "kind", "suggestions" }`, where `suggestions` holds a list of
-`{ "name", "match", "license" }` for each other kind. `match` is a whole percentage. `license`
-is `OFL`, `Apache 2.0`, `Ubuntu Font License`, `ITF Free Font License`, or an empty string
-when the font file names none of those.
+`{ "name", "match", "license", "differences" }` for each other kind. `match` is a whole
+percentage. `license` is `OFL`, `Apache 2.0`, `Ubuntu Font License`, `ITF Free Font License`,
+or `null` when the font file names none of those.
+
+## How to use in a browser
+
+The measuring and matching code also runs in a web page. Build it once:
+
+```bash
+bun run build
+```
+
+This writes the browser module to `dist/browser.js` and the stored measurements to
+`dist/fonts.json` (151 KB, 35 KB gzipped). Load the measurements when the page needs them,
+then suggest pairs for a font file the visitor picks:
+
+```ts
+import { loadCatalogue, suggestPairs } from 'font-match'
+
+const input = document.querySelector('input[type=file]')
+input?.addEventListener('change', async () => {
+  const file = input.files?.[0]
+  if (!file) return
+  const pairs = suggestPairs(new Uint8Array(await file.arrayBuffer()), await loadCatalogue())
+  console.log(pairs.suggestions.mono)
+})
+```
+
+`loadCatalogue()` reads the `fonts.json` next to the module, which bundlers such as Vite copy
+as a separate file, so the measurements never end up inside your script. Pass a URL to load
+them from somewhere else. `suggestPairs` returns the same shape as `suggest --json`.
+
+The page reads fonts with opentype.js, which adds about 70 KB gzipped to your bundle and opens
+`.ttf`, `.otf` and `.woff` files. It reads a variable font at its default instance, which for
+most families is the regular weight. To read other formats, pass a loader of your own as
+`suggestPairs(bytes, catalogue, { loader })`: an object whose `load(bytes)` returns the
+`LoadedFont` shape this package exports.
 
 ## Refresh the stored fonts
 
