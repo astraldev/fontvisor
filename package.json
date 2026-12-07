@@ -1,0 +1,19 @@
+{
+  "name": "font-match",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "bun": ">=1.4"
+  },
+  "bin": {
+    "font-match": "src/cli.ts"
+  },
+  "dependencies": {
+    "citty": "^0.2.2",
+    "fontkit": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.4",
+    "@types/fontkit": "^2.0.9"
+  }
+}
