@@ -1,30 +1,7 @@
 import { Comparison } from '#match/comparison'
 import { FontDatabase } from '#store/font-database'
 import { output } from '#utils/logger'
-
-// Font pairs from 20 sites' design systems. The first font is the one pairs are asked for.
-const SETS: [site: string, fonts: string[]][] = [
-  ['Mozilla Protocol', ['Inter', 'Zilla Slab']],
-  ['Mozilla Foundation', ['Nunito Sans', 'Zilla Slab']],
-  ['Mozilla 2024 brand', ['Mozilla Text', 'Mozilla Headline']],
-  ['rustdoc', ['Source Serif 4', 'Fira Sans', 'Source Code Pro']],
-  ['Read the Docs theme', ['Lato', 'Roboto Slab']],
-  ['Hugging Face', ['Source Sans 3', 'IBM Plex Mono']],
-  ['USWDS', ['Source Sans 3', 'Merriweather', 'Roboto Mono']],
-  ['Canada.ca', ['Noto Sans', 'Lato', 'Noto Sans Mono']],
-  ['Elastic EUI', ['Inter', 'Roboto Mono']],
-  ['GitLab Pajamas', ['Inter', 'JetBrains Mono']],
-  ['Raycast', ['Inter', 'JetBrains Mono']],
-  ['Django', ['Roboto', 'Fira Mono']],
-  ['Vercel Geist', ['Geist', 'Geist Mono']],
-  ['GitHub brand', ['Mona Sans', 'Hubot Sans']],
-  ['IBM Carbon', ['IBM Plex Sans', 'IBM Plex Mono', 'IBM Plex Serif']],
-  ['Svelte', ['EB Garamond', 'DM Serif Display', 'Fira Sans', 'Fira Mono']],
-  ['Ontario', ['Open Sans', 'Raleway']],
-  ['Ubuntu', ['Ubuntu Sans', 'Ubuntu Sans Mono']],
-  ['Red Hat', ['Red Hat Text', 'Red Hat Display', 'Red Hat Mono']],
-  ['Somerset Council', ['Source Sans 3', 'Atkinson Hyperlegible']],
-]
+import { SETS } from './site-sets'
 
 const rows = new FontDatabase().all()
 const byName = new Map(rows.map(row => [row.name, row]))
