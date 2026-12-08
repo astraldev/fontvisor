@@ -18,7 +18,7 @@ export async function loadCatalogue(url = new URL('./fonts.json', import.meta.ur
 }
 
 type SuggestOptions = {
-  /** How many fonts of each kind. @default PAIR_DEFAULTS.top */
+  /** How many fonts of each kind. @default 3 */
   top?: number
   /** The parser that reads `bytes`, to swap in another. @default new OpentypeLoader() */
   loader?: FontLoader
