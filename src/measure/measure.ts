@@ -72,6 +72,7 @@ export function measure(font: LoadedFont): Measurement {
   const contrast = length(oTop) / length(oSide)
 
   // Stress: the sin 2θ part of the o's stroke thickness, averaged over every angle.
+  // Positive when the thick strokes sit upper right and lower left, as in Garamond.
   let tilt = 0
   let total = 0
   for (let k = 0; k < PROBE.stressAngles; k++) {

@@ -12,11 +12,8 @@ const TIERS: Tier[] = [
   { least: 35, label: 'loose pair', color: 'yellow' },
   POOR,
 ]
-/** The shape of every block of output. */
 const LAYOUT = {
-  /** Cells in a match bar. */
   barCells: 10,
-  /** Left margin of every line. */
   indent: '  ',
   /** The width to wrap at when the output is not a terminal. */
   pipedColumns: 80,
@@ -53,7 +50,6 @@ export class TerminalView {
     return styleText(color, label)
   }
 
-  /** The license's name, or a note that the font file names none. */
   license(license: string | null): string {
     return license ?? 'license unknown'
   }

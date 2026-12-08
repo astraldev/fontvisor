@@ -155,7 +155,7 @@ export class Outline {
     return Outline.ink(crossings, windingAtOrigin)
   }
 
-  /** Sum over 64 rows of the width from first to last ink, so counters and gaps count. */
+  /** Each scanned row's width from first to last ink, so counters and gaps count. */
   outerArea(): number {
     const step = this.height / SAMPLING.areaRows
     let area = 0
