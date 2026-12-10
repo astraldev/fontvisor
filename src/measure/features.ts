@@ -1,6 +1,6 @@
 import type { FeatureDefinition } from '~/types'
 
-/** Every character `measure` reads, and the subset asked of providers that can cut one. */
+/** Every character `measure` reads, and the only ones a Google Fonts download holds. */
 export const GLYPHS = 'onxHagcedpil'
 
 /** Each tolerance is the feature's median absolute deviation over Google Fonts. */
